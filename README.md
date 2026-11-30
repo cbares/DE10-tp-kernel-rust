@@ -7,6 +7,16 @@ Deux TP sur les cartes SoC-FPGA de Terasic :
 | TP1 | [Système Linux et premier module en Rust](tp1/sujet.md) | DE10-Nano ou DE10-Standard |
 | TP2 | [Modules Rust pour le FPGA : LED et HDMI](tp2/sujet.md) | DE10-Nano |
 
+## Bitstreams du FPGA
+
+Ils ne sont pas dans ce dépôt : téléchargez celui de votre carte sur Moodle, puis
+
+```bash
+scripts/add-rbf.sh ~/Téléchargements/ControlPanel-DE10-Nano.rbf
+```
+
+Le script vérifie le fichier et le range au bon endroit. Ne le mettez pas en ligne.
+
 ## Travailler avec ce dépôt
 
 ```bash

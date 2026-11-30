@@ -286,8 +286,9 @@ de poids faible est entre `50` et `57`, et `00000` s'il est entre `00` et `07`.
 
 ## Design FPGA ControlPanel
 
-Le bitstream du design `Demonstrations/SoC_FPGA/ControlPanel` du CD Terasic est versionné
-dans `fpga/ControlPanel/soc_system.rbf`. Le CD lui-même n'est pas dans le
+Le bitstream du design `Demonstrations/SoC_FPGA/ControlPanel` du CD Terasic est
+`fpga/ControlPanel/soc_system.rbf`. Dans le dépôt des étudiants, il est absent : on l'installe avec
+`scripts/add-rbf.sh fichier.rbf`, qui vérifie son empreinte. Le CD lui-même n'est pas dans le
 dépôt. L'origine du rbf (chemin sur le CD, `.sof`, commande de conversion) et ses
 empreintes sont dans `fpga/ControlPanel/README.md` et `SHA256SUMS`.
 C'est le bitstream par défaut de `build-sdcard.sh` ; `design.conf` donne le DTB qui va avec.

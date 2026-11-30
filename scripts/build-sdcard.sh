@@ -80,7 +80,7 @@ check_inputs() {
     if [[ -z "$RBF" ]]; then
         info "Pas de bitstream : le FPGA ne sera pas programmé au démarrage"
     else
-        [[ -f "$RBF" ]] || die "$RBF absent. Designs disponibles : $(ls "$ROOT/fpga" 2>/dev/null | xargs) (FPGA= vide : pas de bitstream)"
+        [[ -f "$RBF" ]] || die "$RBF absent : l'installer avec scripts/add-rbf.sh. Designs : $(ls "$ROOT/fpga" 2>/dev/null | xargs) (FPGA= vide : pas de bitstream)"
         info "Bitstream : $RBF (copié en soc_system.rbf)"
     fi
     # le DTB doit correspondre au bitstream : les IP du FPGA n'existent que s'il est chargé

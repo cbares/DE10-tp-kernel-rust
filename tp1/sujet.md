@@ -12,6 +12,7 @@ Repérez votre carte, puis utilisez ses valeurs dans tout le sujet :
 | | DE10-Nano | DE10-Standard + VEEK-MT2S |
 |---|---|---|
 | `BOARD` | `de10-nano` | `de10-standard` |
+| Bitstream (Moodle) | `ControlPanel-DE10-Nano.rbf` | `ControlPanel-DE10-Standard.rbf` |
 | Dossier du bitstream | `fpga/ControlPanel` | `fpga/ControlPanel-DE10-Standard` |
 | DTB du noyau seul | `socfpga_cyclone5_de10nano.dtb` | `socfpga_cyclone5_de10standard.dtb` |
 | DTB ControlPanel | `socfpga_cyclone5_de10nano_controlpanel.dtb` | `socfpga_cyclone5_de10standard_controlpanel.dtb` |
@@ -23,7 +24,9 @@ fichiers des deux cartes.
 
 1. Installez les paquets de la section « Prérequis » de
    [scripts/README.md](../scripts/README.md) (déjà fait sur les PC de l'école).
-2. Carte éteinte, placez les interrupteurs SW10 (MSEL) 1 à 5 sur **ON OFF ON OFF ON**.
+2. Téléchargez sur Moodle le bitstream de votre carte, et installez-le :
+   `scripts/add-rbf.sh ~/Téléchargements/ControlPanel-DE10-Nano.rbf`
+3. Carte éteinte, placez les interrupteurs SW10 (MSEL) 1 à 5 sur **ON OFF ON OFF ON**.
 
 ## 1. U-Boot
 
