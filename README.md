@@ -4,13 +4,13 @@ Deux TP sur les cartes SoC-FPGA de Terasic :
 
 | | Sujet | Carte |
 |---|---|---|
-| TP1 | [Système Linux et premier module en Rust](tp1/sujet.md) | DE10-Nano (ou DE10-Standard, voir l'enseignant) |
+| TP1 | [Système Linux et premier module en Rust](tp1/sujet.md) | DE10-Nano ou DE10-Standard |
 | TP2 | [Modules Rust pour le FPGA : LED et HDMI](tp2/sujet.md) | DE10-Nano |
 
 ## Travailler avec ce dépôt
 
 ```bash
-git clone <adresse du dépôt> DE10-tp
+git clone https://github.com/cbares/DE10-tp-kernel-rust.git DE10-tp
 cd DE10-tp
 git switch -c travail          # votre branche ; main reste identique au dépôt
 ```
