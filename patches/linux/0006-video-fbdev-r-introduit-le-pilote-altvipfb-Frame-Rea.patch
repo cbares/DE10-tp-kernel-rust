@@ -1,0 +1,375 @@
+From 4b337e8b4f72fa42d5ff9c34a7507e03883d74f0 Mon Sep 17 00:00:00 2001
+From: cbares <38895035+cbares@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 23:35:15 +0100
+Subject: [PATCH] =?UTF-8?q?video:=20fbdev:=20r=C3=A9introduit=20le=20pilot?=
+ =?UTF-8?q?e=20altvipfb=20(Frame=20Reader=20VIP)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Pilote retiré de linux-socfpga en 2020, adapté au noyau 7.1 : mémoire DMA
+(mmap, fb_ops), arrêt du Frame Reader avant de libérer l'image, gestion
+des erreurs. Il ne concerne que « altr,vip-frame-reader-14.0 », utilisé
+par la DE10-Standard avec la VEEK-MT2S (LCD 800x480).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ ...pga_cyclone5_de10standard_controlpanel.dts |   8 +-
+ drivers/video/fbdev/Kconfig                   |   9 +
+ drivers/video/fbdev/Makefile                  |   1 +
+ drivers/video/fbdev/altvipfb.c                | 286 ++++++++++++++++++
+ 4 files changed, 301 insertions(+), 3 deletions(-)
+ create mode 100644 drivers/video/fbdev/altvipfb.c
+
+diff --git a/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts b/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts
+index 9572e8a97892a..603611bad9e24 100644
+--- a/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts
++++ b/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts
+@@ -134,15 +134,17 @@ key_pio: gpio@5000 {
+ 	};
+ 
+ 	/*
+-	 * Frame Reader VIP, 800x480 (LCD de la VEEK-MT2S). Volontairement sans
+-	 * « altr,vip-frame-reader-9.1 » : les modules du TP2 programment du
+-	 * 1024x768, la résolution de la DE10-Nano.
++	 * Frame Reader VIP, 800x480 (LCD de la VEEK-MT2S), pilote altvipfb.
++	 * Volontairement sans « altr,vip-frame-reader-9.1 » : les modules du
++	 * TP2 programment du 1024x768, la résolution de la DE10-Nano.
+ 	 */
+ 	display@31000 {
+ 		compatible = "altr,vip-frame-reader-14.0";
+ 		reg = <0x31000 0x80>;
+ 		max-width = <800>;
+ 		max-height = <480>;
++		bits-per-color = <8>;
++		mem-word-width = <128>;
+ 	};
+ 
+ 	/* SPI « spi » du design */
+diff --git a/drivers/video/fbdev/Kconfig b/drivers/video/fbdev/Kconfig
+index 1c73d560f196c..972ae58994068 100644
+--- a/drivers/video/fbdev/Kconfig
++++ b/drivers/video/fbdev/Kconfig
+@@ -1642,6 +1642,15 @@ config FB_XILINX
+ 	  framebuffer. ML300 carries a 640*480 LCD display on the board,
+ 	  ML403 uses a standard DB15 VGA connector.
+ 
++config FB_ALTERA_VIP
++	tristate "Altera VIP Frame Reader framebuffer support"
++	depends on FB && OF && HAS_IOMEM && HAS_DMA
++	depends on ARCH_INTEL_SOCFPGA || COMPILE_TEST
++	select FB_DMAMEM_HELPERS
++	help
++	  Frame buffer driver for the Frame Reader of the Altera Video and
++	  Image Processing (VIP) suite, instantiated in the FPGA.
++
+ config FB_GOLDFISH
+ 	tristate "Goldfish Framebuffer"
+ 	depends on FB
+diff --git a/drivers/video/fbdev/Makefile b/drivers/video/fbdev/Makefile
+index 36a18d958ba0d..fc9feba031ea2 100644
+--- a/drivers/video/fbdev/Makefile
++++ b/drivers/video/fbdev/Makefile
+@@ -105,6 +105,7 @@ obj-$(CONFIG_FB_SM501)            += sm501fb.o
+ obj-$(CONFIG_FB_UDL)		  += udlfb.o
+ obj-$(CONFIG_FB_SMSCUFX)	  += smscufx.o
+ obj-$(CONFIG_FB_XILINX)           += xilinxfb.o
++obj-$(CONFIG_FB_ALTERA_VIP)       += altvipfb.o
+ obj-$(CONFIG_FB_SH_MOBILE_LCDC)	  += sh_mobile_lcdcfb.o
+ obj-y				  += omap/
+ obj-y                             += omap2/
+diff --git a/drivers/video/fbdev/altvipfb.c b/drivers/video/fbdev/altvipfb.c
+new file mode 100644
+index 0000000000000..237c18681397a
+--- /dev/null
++++ b/drivers/video/fbdev/altvipfb.c
+@@ -0,0 +1,286 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Altera Video and Image Processing (VIP) Frame Reader driver
++ *
++ * Based on the altvipfb driver by Chris Rauer <crauer@altera.com>, removed from
++ * linux-socfpga in 2020, itself based on a driver made by Thomas Chou
++ * <thomas@wytron.com.tw> and Walter Goossens <waltergoossens@home.nl>.
++ *
++ * Only "altr,vip-frame-reader-14.0" is matched: on the DE10-Nano, the Frame
++ * Reader ("altr,vip-frame-reader-9.1") is left to out-of-tree modules.
++ */
++
++#include <linux/dma-mapping.h>
++#include <linux/fb.h>
++#include <linux/io.h>
++#include <linux/iopoll.h>
++#include <linux/kernel.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/property.h>
++
++#define DRIVER_NAME			"altvipfb"
++#define PALETTE_SIZE			16
++#define CMAP_SIZE			256
++
++/* registers */
++#define ALTVIPFB_CONTROL		0x00
++#define ALTVIPFB_STATUS			0x04
++#define ALTVIPFB_FRAME_SELECT		0x0c
++#define ALTVIPFB_FRAME0_BASE_ADDRESS	0x10
++#define ALTVIPFB_FRAME0_NUM_WORDS	0x14
++#define ALTVIPFB_FRAME0_SAMPLES		0x18
++#define ALTVIPFB_FRAME0_WIDTH		0x20
++#define ALTVIPFB_FRAME0_HEIGHT		0x24
++#define ALTVIPFB_FRAME0_INTERLACED	0x28
++
++#define ALTVIPFB_CONTROL_GO		BIT(0)
++#define ALTVIPFB_STATUS_RUNNING		BIT(0)
++#define ALTVIPFB_PROGRESSIVE		3
++
++struct altvipfb_dev {
++	void __iomem *base;
++	u32 mem_word_width;
++	u32 pseudo_palette[PALETTE_SIZE];
++};
++
++static int altvipfb_setcolreg(unsigned int regno, unsigned int red,
++			      unsigned int green, unsigned int blue,
++			      unsigned int transp, struct fb_info *info)
++{
++	u32 *palette = info->pseudo_palette;
++
++	if (regno >= CMAP_SIZE)
++		return -EINVAL;
++
++	if (regno < PALETTE_SIZE)
++		palette[regno] = (red >> 8) << 16 | (green >> 8) << 8 | blue >> 8;
++
++	return 0;
++}
++
++static int altvipfb_mmap(struct fb_info *info, struct vm_area_struct *vma)
++{
++	return dma_mmap_coherent(info->device, vma, info->screen_buffer,
++				 info->fix.smem_start, info->fix.smem_len);
++}
++
++static const struct fb_ops altvipfb_ops = {
++	.owner = THIS_MODULE,
++	__FB_DEFAULT_DMAMEM_OPS_RDWR,
++	__FB_DEFAULT_DMAMEM_OPS_DRAW,
++	.fb_setcolreg = altvipfb_setcolreg,
++	.fb_mmap = altvipfb_mmap,
++};
++
++static int altvipfb_read_u32(struct device *dev, const char *name, u32 *value)
++{
++	int ret = device_property_read_u32(dev, name, value);
++
++	if (ret)
++		dev_err(dev, "missing required property '%s'\n", name);
++
++	return ret;
++}
++
++static int altvipfb_setup_info(struct device *dev, struct fb_info *info)
++{
++	struct altvipfb_dev *fbdev = info->par;
++	struct fb_var_screeninfo *var = &info->var;
++	u32 bits_per_color;
++	int ret;
++
++	ret = altvipfb_read_u32(dev, "max-width", &var->xres);
++	if (ret)
++		return ret;
++	ret = altvipfb_read_u32(dev, "max-height", &var->yres);
++	if (ret)
++		return ret;
++	ret = altvipfb_read_u32(dev, "bits-per-color", &bits_per_color);
++	if (ret)
++		return ret;
++	ret = altvipfb_read_u32(dev, "mem-word-width", &fbdev->mem_word_width);
++	if (ret)
++		return ret;
++
++	if (!var->xres || var->xres > 8192 || !var->yres || var->yres > 8192)
++		return dev_err_probe(dev, -EINVAL, "invalid size %ux%u\n",
++				     var->xres, var->yres);
++	if (bits_per_color != 8)
++		return dev_err_probe(dev, -EINVAL,
++				     "only 8 bits per color are supported\n");
++	if (fbdev->mem_word_width < 32 || fbdev->mem_word_width % 32)
++		return dev_err_probe(dev, -EINVAL, "invalid mem-word-width %u\n",
++				     fbdev->mem_word_width);
++
++	strscpy(info->fix.id, DRIVER_NAME, sizeof(info->fix.id));
++	info->fix.type = FB_TYPE_PACKED_PIXELS;
++	info->fix.visual = FB_VISUAL_TRUECOLOR;
++	info->fix.accel = FB_ACCEL_NONE;
++	info->fix.line_length = var->xres * 4;
++	info->fix.smem_len = info->fix.line_length * var->yres;
++
++	var->xres_virtual = var->xres;
++	var->yres_virtual = var->yres;
++	var->bits_per_pixel = 32;
++	var->red.offset = 16;
++	var->red.length = 8;
++	var->green.offset = 8;
++	var->green.length = 8;
++	var->blue.offset = 0;
++	var->blue.length = 8;
++	var->activate = FB_ACTIVATE_NOW;
++	var->height = -1;
++	var->width = -1;
++	var->vmode = FB_VMODE_NONINTERLACED;
++
++	info->fbops = &altvipfb_ops;
++	info->flags = FBINFO_VIRTFB;
++	info->pseudo_palette = fbdev->pseudo_palette;
++
++	return 0;
++}
++
++static void altvipfb_start(struct fb_info *info)
++{
++	struct altvipfb_dev *fbdev = info->par;
++	u32 pixels = info->var.xres * info->var.yres;
++
++	writel(info->fix.smem_start, fbdev->base + ALTVIPFB_FRAME0_BASE_ADDRESS);
++	writel(DIV_ROUND_UP(pixels, fbdev->mem_word_width / 32),
++	       fbdev->base + ALTVIPFB_FRAME0_NUM_WORDS);
++	writel(pixels, fbdev->base + ALTVIPFB_FRAME0_SAMPLES);
++	writel(info->var.xres, fbdev->base + ALTVIPFB_FRAME0_WIDTH);
++	writel(info->var.yres, fbdev->base + ALTVIPFB_FRAME0_HEIGHT);
++	writel(ALTVIPFB_PROGRESSIVE, fbdev->base + ALTVIPFB_FRAME0_INTERLACED);
++	writel(0, fbdev->base + ALTVIPFB_FRAME_SELECT);
++	writel(ALTVIPFB_CONTROL_GO, fbdev->base + ALTVIPFB_CONTROL);
++}
++
++/* Returns 0 once the hardware no longer reads the frame buffer. */
++static int altvipfb_stop(struct altvipfb_dev *fbdev)
++{
++	u32 status;
++
++	writel(0, fbdev->base + ALTVIPFB_CONTROL);
++
++	return readl_poll_timeout(fbdev->base + ALTVIPFB_STATUS, status,
++				  !(status & ALTVIPFB_STATUS_RUNNING),
++				  5 * USEC_PER_MSEC, 200 * USEC_PER_MSEC);
++}
++
++static void altvipfb_stop_and_free(struct device *dev, struct fb_info *info)
++{
++	if (altvipfb_stop(info->par)) {
++		dev_err(dev, "frame reader did not stop, frame buffer not freed\n");
++		return;
++	}
++	dma_free_coherent(dev, info->fix.smem_len, info->screen_buffer,
++			  info->fix.smem_start);
++}
++
++static int altvipfb_probe(struct platform_device *pdev)
++{
++	struct device *dev = &pdev->dev;
++	struct altvipfb_dev *fbdev;
++	struct fb_info *info;
++	dma_addr_t dma;
++	int ret;
++
++	info = framebuffer_alloc(sizeof(*fbdev), dev);
++	if (!info)
++		return -ENOMEM;
++	fbdev = info->par;
++
++	ret = altvipfb_setup_info(dev, info);
++	if (ret)
++		goto err_release;
++
++	fbdev->base = devm_platform_ioremap_resource(pdev, 0);
++	if (IS_ERR(fbdev->base)) {
++		ret = PTR_ERR(fbdev->base);
++		goto err_release;
++	}
++
++	ret = dma_set_mask_and_coherent(dev, DMA_BIT_MASK(32));
++	if (ret)
++		goto err_release;
++
++	/* the bootloader may have left the frame reader running */
++	if (altvipfb_stop(fbdev))
++		dev_warn(dev, "frame reader does not stop, continuing\n");
++
++	info->screen_buffer = dma_alloc_coherent(dev, info->fix.smem_len, &dma,
++						 GFP_KERNEL);
++	if (!info->screen_buffer) {
++		ret = -ENOMEM;
++		goto err_release;
++	}
++	info->fix.smem_start = dma;
++	info->screen_size = info->fix.smem_len;
++
++	ret = fb_alloc_cmap(&info->cmap, CMAP_SIZE, 0);
++	if (ret)
++		goto err_free;
++
++	altvipfb_start(info);
++
++	ret = register_framebuffer(info);
++	if (ret)
++		goto err_cmap;
++
++	platform_set_drvdata(pdev, info);
++	dev_info(dev, "fb%d: %ux%u frame buffer at %pad\n", info->node,
++		 info->var.xres, info->var.yres, &dma);
++
++	return 0;
++
++err_cmap:
++	fb_dealloc_cmap(&info->cmap);
++err_free:
++	altvipfb_stop_and_free(dev, info);
++err_release:
++	framebuffer_release(info);
++	return ret;
++}
++
++/* Only reached with rmmod: an open /dev/fb0 holds a reference on the module. */
++static void altvipfb_remove(struct platform_device *pdev)
++{
++	struct fb_info *info = platform_get_drvdata(pdev);
++
++	unregister_framebuffer(info);
++	fb_dealloc_cmap(&info->cmap);
++	altvipfb_stop_and_free(&pdev->dev, info);
++	framebuffer_release(info);
++}
++
++static void altvipfb_shutdown(struct platform_device *pdev)
++{
++	struct fb_info *info = platform_get_drvdata(pdev);
++
++	altvipfb_stop(info->par);
++}
++
++static const struct of_device_id altvipfb_match[] = {
++	{ .compatible = "altr,vip-frame-reader-14.0" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, altvipfb_match);
++
++static struct platform_driver altvipfb_driver = {
++	.probe = altvipfb_probe,
++	.remove = altvipfb_remove,
++	.shutdown = altvipfb_shutdown,
++	.driver = {
++		.name = DRIVER_NAME,
++		.of_match_table = altvipfb_match,
++		.suppress_bind_attrs = true,
++	},
++};
++module_platform_driver(altvipfb_driver);
++
++MODULE_DESCRIPTION("Altera VIP Frame Reader framebuffer driver");
++MODULE_AUTHOR("Chris Rauer <crauer@altera.com>");
++MODULE_LICENSE("GPL");
+-- 
+2.53.0
+

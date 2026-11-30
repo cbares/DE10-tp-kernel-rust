@@ -9,9 +9,9 @@ de la carte fille **VEEK-MT2S**, recopié tel quel.
 | Fichiers reçus | `soc_system.rbf`, `soc_system.dts` et `soc_system.qsys` du 06/06/2017 |
 | dts | `quartus-soc_system.dts` : généré par sopc2dts 16.1 le 02/05/2017, référence non compilée |
 | Qsys | `quartus-soc_system.qsys` (Quartus 16.1) : référence, plus complet que le dts |
-| SW10 | ON OFF ON OFF ON (MSEL `01010`), **à confirmer sur la carte** : le rbf semble compressé (3,0 Mo) |
+| SW10 | ON OFF ON OFF ON (MSEL `01010`, readme de l'image Terasic `VEEK_MT2S_LXDE`) |
 | FPGA | Cyclone V `5CSXFC6D6F31C6` (DE10-Standard uniquement) |
-| DTB associé | `socfpga_cyclone5_de10standard_controlpanel.dtb` (`design.conf`, `patches/linux/0004-*` et `0005-*`) |
+| DTB associé | `socfpga_cyclone5_de10standard_controlpanel.dtb` (`design.conf`, `patches/linux/0004-*` à `0006-*`) |
 
 Empreinte SHA-256 (`sha256sum -c SHA256SUMS`) :
 
@@ -27,7 +27,7 @@ Sysid attendu : `id` 2899645186 (comme sur la DE10-Nano), `timestamp` 1496460868
 | LEDR (10) | `0xff203000` |
 | SW (10) | `0xff204000` |
 | KEY (4) | `0xff205000` |
-| Frame Reader VIP, 800x480 | `0xff231000` |
+| Frame Reader VIP, 800x480 (pilote `altvipfb`, `/dev/fb0`) | `0xff231000` |
 | SPI | `0xff235000` |
 | I2C tactile FT5406, PIO ts_interrupt (front descendant, IRQ 44) | `0xff250000`, `0xff251000` |
 | I2C caméra, PIO camera_pwdn_n | `0xff252000`, `0xff253000` |

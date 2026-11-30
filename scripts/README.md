@@ -274,8 +274,7 @@ Les interrupteurs SW10 fixent le format de bitstream accepté par le FPGA. À ch
 | ON **OFF** ON **OFF** ON | `01010` | FPPx32, compression (réglage d'usine) | compressé : ControlPanel, et `add-fpga-design.sh` par défaut |
 | tous sur ON | `00000` | FPPx16, sans compression (réglage du TP1) | non compressé : `blink.rbf` du TP4, ou `COMPRESS=0` |
 
-Ce tableau est celui de la DE10-Nano ; le réglage de la DE10-Standard reste à confirmer sur la
-carte. SW10.6 est sans effet. Si le rbf ne correspond pas au réglage :
+SW10 est câblé de la même façon sur la DE10-Nano et la DE10-Standard. SW10.6 est sans effet. Si le rbf ne correspond pas au réglage :
 - U-Boot affiche `Command 'load' failed: Error -6`, puis `FPGA programming FAILED` ;
 - avec un DTB qui décrit des IP du FPGA (ControlPanel), Linux se bloque sans message après
   `Deasserting all peripheral resets`. Pour démarrer quand même, mettre
@@ -308,7 +307,7 @@ les IP de ce design sur le pont lightweight (`0xff200000`) :
 | Interrupt Latency Counter | `0xff230000` | pas de pilote |
 | Frame Reader VIP (HDMI) | `0xff231000` | modules de `tp2/` |
 
-Les pilotes sysid, JTAG UART et du tactile (DE10-Standard) sont activés par `config/linux/30-controlpanel.config`.
+Les pilotes sysid, JTAG UART, du tactile et du LCD (DE10-Standard) sont activés par `config/linux/30-controlpanel.config`.
 Pour les commandes `gpio*`, ajouter `EXTRA_PACKAGES=gpiod` à `build-rootfs.sh`.
 
 Ce DTB ne doit être utilisé qu'avec le rbf ControlPanel chargé : si le FPGA n'est pas
@@ -317,10 +316,12 @@ programmé ou si les ponts ne sont pas activés, l'accès à ces adresses peut b
 ### DE10-Standard + VEEK-MT2S
 
 Même principe, avec `fpga/ControlPanel-DE10-Standard/` et
-`socfpga_cyclone5_de10standard_controlpanel.dtb` (patches `0003` à `0005`). Les 10 LED
+`socfpga_cyclone5_de10standard_controlpanel.dtb` (patches `0003` à `0006`). Les 10 LED
 (`fpga_led0` à `fpga_led9`), les 10 interrupteurs et les 4 boutons sont aux mêmes adresses que
-sur la DE10-Nano. Le Frame Reader est en **800x480** (LCD) : les modules HDMI de `tp2/` ne
-s'y attachent pas. Le tactile (FT5406) apparaît dans `/dev/input/` ; pour le tester,
+sur la DE10-Nano. Le Frame Reader est en **800x480** (LCD), avec le pilote `altvipfb` du
+noyau (patch `0006`) : `/dev/fb0` et console texte sur le LCD. Les modules HDMI de `tp2/` ne
+s'y attachent pas. Pour voir aussi les messages du noyau sur le LCD, ajouter `console=tty0`
+avant `console=ttyS0` dans la ligne `APPEND` d'`extlinux.conf`. Le tactile (FT5406) apparaît dans `/dev/input/` ; pour le tester,
 ajouter `EXTRA_PACKAGES=evtest` à `build-rootfs.sh`, puis lancer `evtest` sur la carte. La caméra
 et les capteurs sont décrits, sans pilote : les bus I2C de la caméra sont réservés au Nios II du
 design. Pour reconnaître le bon bitstream : `timestamp` du

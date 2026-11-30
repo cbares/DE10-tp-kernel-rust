@@ -105,6 +105,7 @@ reboot
 ```
 
 U-Boot doit afficher `--- FPGA ready ---`. Sur la DE10-Nano, **LED0 clignote**.
+Sur la DE10-Standard, le logo de Linux, puis une invite de connexion, s'affichent sur le **LCD**.
 
 - **Q10.** (DE10-Nano) LED0 clignote-t-elle grâce à Linux ou grâce au FPGA ? Comment le vérifier ?
 - **Q11.** Pourquoi ne faut-il pas utiliser ce DTB si le FPGA n'est pas programmé ?
@@ -112,6 +113,22 @@ U-Boot doit afficher `--- FPGA ready ---`. Sur la DE10-Nano, **LED0 clignote**.
   `echo 1 > /sys/class/leds/fpga_led1/brightness`
 - Lisez l'identifiant du design :
   `cat /sys/bus/platform/devices/ff201000.sysid/sysid/id`. Quelle est la valeur attendue ?
+
+### Le LCD (DE10-Standard + VEEK-MT2S seulement)
+
+Le FPGA lit une image en mémoire et l'envoie au LCD. Linux donne accès à cette image par
+`/dev/fb0` : 800×480 pixels de 4 octets (bleu, vert, rouge, inutilisé).
+
+```bash
+dmesg | grep altvipfb
+head -c 1536000 /dev/urandom > /dev/fb0                          # bruit coloré
+head -c 1536000 /dev/zero > /dev/fb0                             # écran noir
+head -c 768000 /dev/zero | tr '\0' '\377' > /dev/fb0             # moitié haute blanche
+```
+
+- **Q11 bis.** D'où vient le nombre 1536000 ? Que se passe-t-il si l'on écrit davantage ?
+- **Q11 ter.** Quel nœud du device tree décrit cet affichage ? À quoi servent ses propriétés
+  `max-width` et `max-height` ? Retrouvez dans `patches/linux/` le pilote qui les lit.
 
 ## 6. Premier module en Rust
 
