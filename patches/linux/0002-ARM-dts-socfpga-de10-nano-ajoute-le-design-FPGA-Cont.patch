@@ -1,0 +1,187 @@
+From 533dad7101b244bb5d0b873040167d0bd05e7daf Mon Sep 17 00:00:00 2001
+From: cbares <38895035+cbares@users.noreply.github.com>
+Date: Sun, 29 Nov 2026 15:44:45 +0100
+Subject: [PATCH] ARM: dts: socfpga: de10-nano: ajoute le design FPGA
+ ControlPanel
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Nouveau DTB socfpga_cyclone5_de10nano_controlpanel.dtb, qui inclut celui
+de la DE10-Nano et décrit les IP du design ControlPanel du CD Terasic sur
+le pont lightweight (0xff200000) :
+
+- sysid (0x1000), JTAG UART (0x2000) ;
+- PIO des 8 LEDs (0x3000), exposées par gpio-leds (fpga_led0-7) ;
+- PIO des 4 interrupteurs (0x4000) et des 2 boutons (0x5000), avec
+  interruptions ;
+- Interrupt Latency Counter (0x30000) et Frame Reader VIP HDMI (0x31000),
+  sans pilote dans ce noyau.
+
+À n'utiliser qu'avec le soc_system.rbf correspondant chargé par U-Boot.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ arch/arm/boot/dts/intel/socfpga/Makefile      |   1 +
+ ...socfpga_cyclone5_de10nano_controlpanel.dts | 137 ++++++++++++++++++
+ 2 files changed, 138 insertions(+)
+ create mode 100644 arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10nano_controlpanel.dts
+
+diff --git a/arch/arm/boot/dts/intel/socfpga/Makefile b/arch/arm/boot/dts/intel/socfpga/Makefile
+index 8df0976da01ce..6568be16f7d24 100644
+--- a/arch/arm/boot/dts/intel/socfpga/Makefile
++++ b/arch/arm/boot/dts/intel/socfpga/Makefile
+@@ -34,6 +34,7 @@ dtb-$(CONFIG_ARCH_INTEL_SOCFPGA) += \
+ 	socfpga_cyclone5_socdk.dtb \
+ 	socfpga_cyclone5_de0_nano_soc.dtb \
+ 	socfpga_cyclone5_de10nano.dtb \
++	socfpga_cyclone5_de10nano_controlpanel.dtb \
+ 	socfpga_cyclone5_sockit.dtb \
+ 	socfpga_cyclone5_socrates.dtb \
+ 	socfpga_cyclone5_sodia.dtb \
+diff --git a/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10nano_controlpanel.dts b/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10nano_controlpanel.dts
+new file mode 100644
+index 0000000000000..72014f3f809a1
+--- /dev/null
++++ b/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10nano_controlpanel.dts
+@@ -0,0 +1,137 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * DE10-Nano avec le design FPGA « ControlPanel » du CD Terasic
++ * (DE10-Nano_V.1.1.0_CD/Demonstrations/SoC_FPGA/ControlPanel, soc_system.rbf).
++ *
++ * Les adresses viennent du soc_system.dts généré par sopc2dts pour ce design.
++ * Ce DTB ne doit être utilisé que si U-Boot a chargé ce bitstream et activé
++ * les ponts (bridge enable) : sinon, l'accès au pont lightweight bloque le bus.
++ */
++#include "socfpga_cyclone5_de10nano.dts"
++#include <dt-bindings/interrupt-controller/arm-gic.h>
++
++/ {
++	model = "Terasic DE10-Nano (ControlPanel)";
++
++	leds {
++		compatible = "gpio-leds";
++
++		led-0 {
++			label = "fpga_led0";
++			gpios = <&led_pio 0 GPIO_ACTIVE_HIGH>;
++			default-state = "off";
++		};
++
++		led-1 {
++			label = "fpga_led1";
++			gpios = <&led_pio 1 GPIO_ACTIVE_HIGH>;
++			default-state = "off";
++		};
++
++		led-2 {
++			label = "fpga_led2";
++			gpios = <&led_pio 2 GPIO_ACTIVE_HIGH>;
++			default-state = "off";
++		};
++
++		led-3 {
++			label = "fpga_led3";
++			gpios = <&led_pio 3 GPIO_ACTIVE_HIGH>;
++			default-state = "off";
++		};
++
++		led-4 {
++			label = "fpga_led4";
++			gpios = <&led_pio 4 GPIO_ACTIVE_HIGH>;
++			default-state = "off";
++		};
++
++		led-5 {
++			label = "fpga_led5";
++			gpios = <&led_pio 5 GPIO_ACTIVE_HIGH>;
++			default-state = "off";
++		};
++
++		led-6 {
++			label = "fpga_led6";
++			gpios = <&led_pio 6 GPIO_ACTIVE_HIGH>;
++			default-state = "off";
++		};
++
++		led-7 {
++			label = "fpga_led7";
++			gpios = <&led_pio 7 GPIO_ACTIVE_HIGH>;
++			default-state = "off";
++		};
++	};
++};
++
++&fpga {
++	/* System ID : identifiant et date de génération du design Qsys */
++	sysid@1000 {
++		compatible = "altr,sysid-1.0";
++		reg = <0x1000 0x8>;
++	};
++
++	/* JTAG UART, accessible depuis le PC par nios2-terminal (/dev/ttyJ0) */
++	serial@2000 {
++		compatible = "altr,juart-1.0";
++		reg = <0x2000 0x8>;
++		interrupts = <GIC_SPI 42 IRQ_TYPE_LEVEL_HIGH>;
++	};
++
++	/* LEDR0-7 */
++	led_pio: gpio@3000 {
++		compatible = "altr,pio-1.0";
++		reg = <0x3000 0x10>;
++		gpio-controller;
++		#gpio-cells = <2>;
++		altr,ngpio = <8>;
++	};
++
++	/* SW0-3 : interruption sur les deux fronts */
++	dipsw_pio: gpio@4000 {
++		compatible = "altr,pio-1.0";
++		reg = <0x4000 0x10>;
++		interrupts = <GIC_SPI 40 IRQ_TYPE_LEVEL_HIGH>;
++		interrupt-controller;
++		#interrupt-cells = <2>;
++		gpio-controller;
++		#gpio-cells = <2>;
++		altr,ngpio = <4>;
++		altr,interrupt-type = <IRQ_TYPE_EDGE_BOTH>;
++		gpio-line-names = "SW0", "SW1", "SW2", "SW3";
++	};
++
++	/* KEY0-1 (actifs à l'état bas) : interruption sur front descendant */
++	button_pio: gpio@5000 {
++		compatible = "altr,pio-1.0";
++		reg = <0x5000 0x10>;
++		interrupts = <GIC_SPI 41 IRQ_TYPE_LEVEL_HIGH>;
++		interrupt-controller;
++		#interrupt-cells = <2>;
++		gpio-controller;
++		#gpio-cells = <2>;
++		altr,ngpio = <2>;
++		altr,interrupt-type = <IRQ_TYPE_EDGE_FALLING>;
++		gpio-line-names = "KEY0", "KEY1";
++	};
++
++	/*
++	 * Interrupt Latency Counter (mesure la latence des IRQ 40 à 42).
++	 * Pas de pilote dans Linux 7.1 : nœud descriptif.
++	 */
++	ilc@30000 {
++		compatible = "altr,ilc-1.0";
++		reg = <0x30000 0x100>;
++	};
++
++	/*
++	 * Frame Reader VIP de la sortie HDMI (1024x768, 8 bits x 4 canaux,
++	 * port mémoire 128 bits). Pas de pilote dans Linux 7.1 : nœud descriptif.
++	 */
++	display@31000 {
++		compatible = "altr,vip-frame-reader-9.1";
++		reg = <0x31000 0x80>;
++	};
++};
+-- 
+2.53.0
+

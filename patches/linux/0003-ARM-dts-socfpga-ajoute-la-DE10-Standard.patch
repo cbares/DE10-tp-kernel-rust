@@ -1,0 +1,132 @@
+From 5c13847751bad2a1df30d0096377efe2b95d5891 Mon Sep 17 00:00:00 2001
+From: cbares <38895035+cbares@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 21:22:03 +0100
+Subject: [PATCH 3/4] ARM: dts: socfpga: ajoute la DE10-Standard
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+HPS seul. Ethernet : mêmes réglages que la DE10-Nano (même PHY).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ arch/arm/boot/dts/intel/socfpga/Makefile      |  1 +
+ .../socfpga/socfpga_cyclone5_de10standard.dts | 94 +++++++++++++++++++
+ 2 files changed, 95 insertions(+)
+ create mode 100644 arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard.dts
+
+diff --git a/arch/arm/boot/dts/intel/socfpga/Makefile b/arch/arm/boot/dts/intel/socfpga/Makefile
+index 6568be16f7d24..b952b2073ec63 100644
+--- a/arch/arm/boot/dts/intel/socfpga/Makefile
++++ b/arch/arm/boot/dts/intel/socfpga/Makefile
+@@ -35,6 +35,7 @@ dtb-$(CONFIG_ARCH_INTEL_SOCFPGA) += \
+ 	socfpga_cyclone5_de0_nano_soc.dtb \
+ 	socfpga_cyclone5_de10nano.dtb \
+ 	socfpga_cyclone5_de10nano_controlpanel.dtb \
++	socfpga_cyclone5_de10standard.dtb \
+ 	socfpga_cyclone5_sockit.dtb \
+ 	socfpga_cyclone5_socrates.dtb \
+ 	socfpga_cyclone5_sodia.dtb \
+diff --git a/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard.dts b/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard.dts
+new file mode 100644
+index 0000000000000..ca12d949b1c9c
+--- /dev/null
++++ b/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard.dts
+@@ -0,0 +1,94 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * Terasic DE10-Standard, HPS seul.
++ *
++ * D'après socfpga_cyclone5_de10nano.dts et le soc_system.dts de Terasic.
++ */
++/dts-v1/;
++
++#include "socfpga_cyclone5.dtsi"
++#include <dt-bindings/interrupt-controller/irq.h>
++#include <dt-bindings/gpio/gpio.h>
++
++/ {
++	model = "Terasic DE10-Standard";
++	compatible = "terasic,de10-standard", "altr,socfpga-cyclone5", "altr,socfpga";
++
++	aliases {
++		/* U-Boot y recopie ethaddr ; donne aussi le nom end0 */
++		ethernet0 = &gmac1;
++	};
++
++	chosen {
++		stdout-path = "serial0:115200n8";
++	};
++
++	memory@0 {
++		/* 1 GiB */
++		device_type = "memory";
++		reg = <0x0 0x40000000>;
++	};
++
++	leds {
++		compatible = "gpio-leds";
++
++		led-hps {
++			label = "hps_led0";
++			gpios = <&portb 24 GPIO_ACTIVE_HIGH>;	/* HPS_GPIO53 */
++		};
++	};
++
++	soc {
++		fpga: bus@ff200000 {
++			compatible = "simple-bus";
++			reg = <0xff200000 0x00200000>;
++			ranges = <0x00000000 0xff200000 0x00200000>;
++			#address-cells = <1>;
++			#size-cells = <1>;
++
++			/* IP du FPGA : voir le dts de chaque design */
++		};
++	};
++};
++
++&gmac1 {
++	/* KSZ9031RNX, mêmes réglages que la DE10-Nano (comme dans U-Boot) */
++	phy-mode = "rgmii-id";
++	rxd0-skew-ps = <420>;
++	rxd1-skew-ps = <420>;
++	rxd2-skew-ps = <420>;
++	rxd3-skew-ps = <420>;
++	txen-skew-ps = <0>;
++	rxdv-skew-ps = <420>;
++	status = "okay";
++};
++
++&gpio0 {
++	status = "okay";
++};
++
++&gpio1 {
++	status = "okay";
++};
++
++&gpio2 {
++	status = "okay";
++};
++
++&i2c0 {
++	clock-frequency = <100000>;
++	status = "okay";
++};
++
++&mmc0 {
++	/* micro SD */
++	status = "okay";
++};
++
++&uart0 {
++	clock-frequency = <100000000>;
++};
++
++&usb1 {
++	status = "okay";
++};
+-- 
+2.53.0
+

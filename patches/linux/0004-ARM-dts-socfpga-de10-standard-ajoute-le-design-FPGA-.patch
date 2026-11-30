@@ -1,0 +1,299 @@
+From 297b04fa568407f7072d39fd6c5a8c447482ef09 Mon Sep 17 00:00:00 2001
+From: cbares <38895035+cbares@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 21:22:03 +0100
+Subject: [PATCH 4/4] ARM: dts: socfpga: de10-standard: ajoute le design FPGA
+ ControlPanel
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Version de Terasic pour la carte fille VEEK-MT2S (LCD 800x480, tactile,
+caméra, capteurs). À n'utiliser qu'avec le soc_system.rbf correspondant
+chargé par U-Boot.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ arch/arm/boot/dts/intel/socfpga/Makefile      |   1 +
+ ...pga_cyclone5_de10standard_controlpanel.dts | 258 ++++++++++++++++++
+ 2 files changed, 259 insertions(+)
+ create mode 100644 arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts
+
+diff --git a/arch/arm/boot/dts/intel/socfpga/Makefile b/arch/arm/boot/dts/intel/socfpga/Makefile
+index b952b2073ec63..ba71005ebb31f 100644
+--- a/arch/arm/boot/dts/intel/socfpga/Makefile
++++ b/arch/arm/boot/dts/intel/socfpga/Makefile
+@@ -36,6 +36,7 @@ dtb-$(CONFIG_ARCH_INTEL_SOCFPGA) += \
+ 	socfpga_cyclone5_de10nano.dtb \
+ 	socfpga_cyclone5_de10nano_controlpanel.dtb \
+ 	socfpga_cyclone5_de10standard.dtb \
++	socfpga_cyclone5_de10standard_controlpanel.dtb \
+ 	socfpga_cyclone5_sockit.dtb \
+ 	socfpga_cyclone5_socrates.dtb \
+ 	socfpga_cyclone5_sodia.dtb \
+diff --git a/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts b/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts
+new file mode 100644
+index 0000000000000..84ba46bd8056a
+--- /dev/null
++++ b/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts
+@@ -0,0 +1,258 @@
++// SPDX-License-Identifier: GPL-2.0+
++/*
++ * DE10-Standard + carte fille VEEK-MT2S, design « ControlPanel » de Terasic.
++ *
++ * Les adresses viennent du soc_system.dts généré par sopc2dts pour ce design.
++ * Ce DTB ne doit être utilisé que si U-Boot a chargé ce bitstream et activé
++ * les ponts (bridge enable) : sinon, l'accès au pont lightweight bloque le bus.
++ *
++ * Non décrits : l'audio (i2s, registres à 0x0) et le PIO d'interruption du
++ * tactile (0x51000, absent du dts de sopc2dts).
++ */
++#include "socfpga_cyclone5_de10standard.dts"
++#include <dt-bindings/interrupt-controller/arm-gic.h>
++
++/ {
++	model = "Terasic DE10-Standard (ControlPanel VEEK-MT2S)";
++
++	fpga_clk50: clock-50000000 {
++		compatible = "fixed-clock";
++		#clock-cells = <0>;
++		clock-frequency = <50000000>;
++	};
++
++	fpga-leds {
++		compatible = "gpio-leds";
++
++		led-0 {
++			label = "fpga_led0";
++			gpios = <&led_pio 0 GPIO_ACTIVE_HIGH>;
++			default-state = "off";
++		};
++
++		led-1 {
++			label = "fpga_led1";
++			gpios = <&led_pio 1 GPIO_ACTIVE_HIGH>;
++			default-state = "off";
++		};
++
++		led-2 {
++			label = "fpga_led2";
++			gpios = <&led_pio 2 GPIO_ACTIVE_HIGH>;
++			default-state = "off";
++		};
++
++		led-3 {
++			label = "fpga_led3";
++			gpios = <&led_pio 3 GPIO_ACTIVE_HIGH>;
++			default-state = "off";
++		};
++
++		led-4 {
++			label = "fpga_led4";
++			gpios = <&led_pio 4 GPIO_ACTIVE_HIGH>;
++			default-state = "off";
++		};
++
++		led-5 {
++			label = "fpga_led5";
++			gpios = <&led_pio 5 GPIO_ACTIVE_HIGH>;
++			default-state = "off";
++		};
++
++		led-6 {
++			label = "fpga_led6";
++			gpios = <&led_pio 6 GPIO_ACTIVE_HIGH>;
++			default-state = "off";
++		};
++
++		led-7 {
++			label = "fpga_led7";
++			gpios = <&led_pio 7 GPIO_ACTIVE_HIGH>;
++			default-state = "off";
++		};
++
++		led-8 {
++			label = "fpga_led8";
++			gpios = <&led_pio 8 GPIO_ACTIVE_HIGH>;
++			default-state = "off";
++		};
++
++		led-9 {
++			label = "fpga_led9";
++			gpios = <&led_pio 9 GPIO_ACTIVE_HIGH>;
++			default-state = "off";
++		};
++	};
++};
++
++&fpga {
++	/* System ID : identifiant et date de génération du design Qsys */
++	sysid@1000 {
++		compatible = "altr,sysid-1.0";
++		reg = <0x1000 0x8>;
++	};
++
++	/* LEDR0-9 */
++	led_pio: gpio@3000 {
++		compatible = "altr,pio-1.0";
++		reg = <0x3000 0x10>;
++		gpio-controller;
++		#gpio-cells = <2>;
++		altr,ngpio = <10>;
++	};
++
++	/* SW0-9 : interruption sur les deux fronts */
++	sw_pio: gpio@4000 {
++		compatible = "altr,pio-1.0";
++		reg = <0x4000 0x10>;
++		interrupts = <GIC_SPI 41 IRQ_TYPE_LEVEL_HIGH>;
++		interrupt-controller;
++		#interrupt-cells = <2>;
++		gpio-controller;
++		#gpio-cells = <2>;
++		altr,ngpio = <10>;
++		altr,interrupt-type = <IRQ_TYPE_EDGE_BOTH>;
++		gpio-line-names = "SW0", "SW1", "SW2", "SW3", "SW4", "SW5", "SW6", "SW7", "SW8", "SW9";
++	};
++
++	/* KEY0-3 : interruption sur les deux fronts */
++	key_pio: gpio@5000 {
++		compatible = "altr,pio-1.0";
++		reg = <0x5000 0x10>;
++		interrupts = <GIC_SPI 40 IRQ_TYPE_LEVEL_HIGH>;
++		interrupt-controller;
++		#interrupt-cells = <2>;
++		gpio-controller;
++		#gpio-cells = <2>;
++		altr,ngpio = <4>;
++		altr,interrupt-type = <IRQ_TYPE_EDGE_BOTH>;
++		gpio-line-names = "KEY0", "KEY1", "KEY2", "KEY3";
++	};
++
++	/*
++	 * Frame Reader VIP, 800x480 (LCD de la VEEK-MT2S). Volontairement sans
++	 * « altr,vip-frame-reader-9.1 » : les modules du TP2 programment du
++	 * 1024x768, la résolution de la DE10-Nano.
++	 */
++	display@31000 {
++		compatible = "altr,vip-frame-reader-14.0";
++		reg = <0x31000 0x80>;
++		max-width = <800>;
++		max-height = <480>;
++	};
++
++	/* SPI « spi » du design */
++	spi@35000 {
++		compatible = "altr,spi-1.0";
++		reg = <0x35000 0x20>;
++		interrupts = <GIC_SPI 42 IRQ_TYPE_LEVEL_HIGH>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++	};
++
++	/* Tactile FT5406 (0x38) */
++	ts_i2c: i2c@50000 {
++		compatible = "opencores,i2c-ocores";
++		reg = <0x50000 0x20>;
++		interrupts = <GIC_SPI 43 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&fpga_clk50>;
++		reg-shift = <2>;
++		reg-io-width = <4>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++	};
++
++	/* Caméra */
++	camera_i2c: i2c@52000 {
++		compatible = "opencores,i2c-ocores";
++		reg = <0x52000 0x20>;
++		interrupts = <GIC_SPI 45 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&fpga_clk50>;
++		reg-shift = <2>;
++		reg-io-width = <4>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++	};
++
++	/* Caméra : camera_pwdn_n */
++	camera_pwdn_pio: gpio@53000 {
++		compatible = "altr,pio-1.0";
++		reg = <0x53000 0x10>;
++		gpio-controller;
++		#gpio-cells = <2>;
++		altr,ngpio = <1>;
++		gpio-line-names = "camera_pwdn_n";
++	};
++
++	/* Caméra : pont MIPI */
++	mipi_i2c: i2c@54000 {
++		compatible = "opencores,i2c-ocores";
++		reg = <0x54000 0x20>;
++		interrupts = <GIC_SPI 46 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&fpga_clk50>;
++		reg-shift = <2>;
++		reg-io-width = <4>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++	};
++
++	/* Caméra : mipi_reset_n */
++	mipi_reset_pio: gpio@55000 {
++		compatible = "altr,pio-1.0";
++		reg = <0x55000 0x10>;
++		gpio-controller;
++		#gpio-cells = <2>;
++		altr,ngpio = <1>;
++		gpio-line-names = "mipi_reset_n";
++	};
++
++	/* Centrale inertielle (MPU) */
++	spi@56000 {
++		compatible = "altr,spi-1.0";
++		reg = <0x56000 0x20>;
++		interrupts = <GIC_SPI 47 IRQ_TYPE_LEVEL_HIGH>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++	};
++
++	/* Interruption de la centrale inertielle */
++	mpu_int_pio: gpio@57000 {
++		compatible = "altr,pio-1.0";
++		reg = <0x57000 0x10>;
++		interrupts = <GIC_SPI 49 IRQ_TYPE_LEVEL_HIGH>;
++		interrupt-controller;
++		#interrupt-cells = <2>;
++		gpio-controller;
++		#gpio-cells = <2>;
++		altr,ngpio = <1>;
++		altr,interrupt-type = <IRQ_TYPE_EDGE_RISING>;
++		gpio-line-names = "mpu_int";
++	};
++
++	/* Capteur de lumière */
++	light_i2c: i2c@58000 {
++		compatible = "opencores,i2c-ocores";
++		reg = <0x58000 0x20>;
++		interrupts = <GIC_SPI 48 IRQ_TYPE_LEVEL_HIGH>;
++		clocks = <&fpga_clk50>;
++		reg-shift = <2>;
++		reg-io-width = <4>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++	};
++
++	/* Interruption du capteur de lumière */
++	light_int_pio: gpio@59000 {
++		compatible = "altr,pio-1.0";
++		reg = <0x59000 0x10>;
++		interrupts = <GIC_SPI 50 IRQ_TYPE_LEVEL_HIGH>;
++		interrupt-controller;
++		#interrupt-cells = <2>;
++		gpio-controller;
++		#gpio-cells = <2>;
++		altr,ngpio = <1>;
++		altr,interrupt-type = <IRQ_TYPE_EDGE_RISING>;
++		gpio-line-names = "light_int";
++	};
++};
+-- 
+2.53.0
+

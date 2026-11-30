@@ -1,0 +1,27 @@
+# TP Linux embarqué et FPGA
+
+Deux TP sur les cartes SoC-FPGA de Terasic :
+
+| | Sujet | Carte |
+|---|---|---|
+| TP1 | [Système Linux et premier module en Rust](tp1/sujet.md) | DE10-Nano (ou DE10-Standard, voir l'enseignant) |
+| TP2 | [Modules Rust pour le FPGA : LED et HDMI](tp2/sujet.md) | DE10-Nano |
+
+## Travailler avec ce dépôt
+
+```bash
+git clone <adresse du dépôt> DE10-tp
+cd DE10-tp
+git switch -c travail          # votre branche ; main reste identique au dépôt
+```
+
+Faites un commit à chaque étape. Pour récupérer une mise à jour ou le TP suivant :
+
+```bash
+git switch main && git pull
+git switch travail && git merge main
+```
+
+Les scripts de `scripts/` sont documentés dans [scripts/README.md](scripts/README.md), et
+affichent leur aide avec `-h`. Ils se lancent depuis la racine du dépôt. Tout ce qu'ils
+téléchargent et compilent va dans `emb/`, ignoré par git : prévoyez 8 Go.

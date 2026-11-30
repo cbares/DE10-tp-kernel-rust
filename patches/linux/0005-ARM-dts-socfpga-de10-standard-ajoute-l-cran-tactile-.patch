@@ -1,0 +1,84 @@
+From a9c8bd284e0a8d032adcf6a9d45b121c8fa9c44b Mon Sep 17 00:00:00 2001
+From: cbares <38895035+cbares@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 21:44:10 +0100
+Subject: [PATCH] =?UTF-8?q?ARM:=20dts:=20socfpga:=20de10-standard:=20ajout?=
+ =?UTF-8?q?e=20l'=C3=A9cran=20tactile=20de=20la=20VEEK-MT2S?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+FT5406 sur le bus I2C ts_i2c, interruption par le PIO ts_interrupt. Les bus
+I2C de la caméra, utilisés aussi par le Nios II, sont désactivés.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ ...pga_cyclone5_de10standard_controlpanel.dts | 32 +++++++++++++++++--
+ 1 file changed, 30 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts b/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts
+index 84ba46bd8056a..9572e8a97892a 100644
+--- a/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts
++++ b/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts
+@@ -6,8 +6,11 @@
+  * Ce DTB ne doit être utilisé que si U-Boot a chargé ce bitstream et activé
+  * les ponts (bridge enable) : sinon, l'accès au pont lightweight bloque le bus.
+  *
+- * Non décrits : l'audio (i2s, registres à 0x0) et le PIO d'interruption du
+- * tactile (0x51000, absent du dts de sopc2dts).
++ * Un processeur Nios II du design accède aussi aux LED, à la caméra et à ses
++ * deux bus I2C, ainsi qu'au JTAG UART (0x2000).
++ *
++ * Non décrits : l'audio (0x0), l'ILC (0x400), le JTAG UART, l'afficheur 7
++ * segments (0x33000), l'infrarouge (0x34000) et l'entrée vidéo.
+  */
+ #include "socfpga_cyclone5_de10standard.dts"
+ #include <dt-bindings/interrupt-controller/arm-gic.h>
+@@ -161,6 +164,29 @@ ts_i2c: i2c@50000 {
+ 		reg-io-width = <4>;
+ 		#address-cells = <1>;
+ 		#size-cells = <0>;
++
++		touchscreen@38 {
++			compatible = "edt,edt-ft5406";
++			reg = <0x38>;
++			interrupt-parent = <&ts_int_pio>;
++			interrupts = <0 IRQ_TYPE_EDGE_FALLING>;
++			touchscreen-size-x = <800>;
++			touchscreen-size-y = <480>;
++		};
++	};
++
++	/* Interruption du tactile (absente du dts de sopc2dts, voir le .qsys) */
++	ts_int_pio: gpio@51000 {
++		compatible = "altr,pio-1.0";
++		reg = <0x51000 0x10>;
++		interrupts = <GIC_SPI 44 IRQ_TYPE_LEVEL_HIGH>;
++		interrupt-controller;
++		#interrupt-cells = <2>;
++		gpio-controller;
++		#gpio-cells = <2>;
++		altr,ngpio = <1>;
++		altr,interrupt-type = <IRQ_TYPE_EDGE_FALLING>;
++		gpio-line-names = "ts_int";
+ 	};
+ 
+ 	/* Caméra */
+@@ -173,6 +199,7 @@ camera_i2c: i2c@52000 {
+ 		reg-io-width = <4>;
+ 		#address-cells = <1>;
+ 		#size-cells = <0>;
++		status = "disabled";	/* utilisé par le Nios II */
+ 	};
+ 
+ 	/* Caméra : camera_pwdn_n */
+@@ -195,6 +222,7 @@ mipi_i2c: i2c@54000 {
+ 		reg-io-width = <4>;
+ 		#address-cells = <1>;
+ 		#size-cells = <0>;
++		status = "disabled";	/* utilisé par le Nios II */
+ 	};
+ 
+ 	/* Caméra : mipi_reset_n */
+-- 
+2.53.0
+

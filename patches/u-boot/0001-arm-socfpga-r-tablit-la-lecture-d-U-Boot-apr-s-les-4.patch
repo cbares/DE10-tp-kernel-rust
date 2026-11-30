@@ -1,0 +1,35 @@
+From 46649139cb3b7bca8d2b612f4695a2d12d9facbd Mon Sep 17 00:00:00 2001
+From: cbares <38895035+cbares@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 20:57:26 +0100
+Subject: [PATCH] =?UTF-8?q?arm:=20socfpga:=20r=C3=A9tablit=20la=20lecture?=
+ =?UTF-8?q?=20d'U-Boot=20apr=C3=A8s=20les=204=20SPL?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Le renommage TARGET_SOCFPGA_GEN5 -> ARCH_SOCFPGA_GEN5 (62f7a946020) a oublié
+cette condition : le décalage des 4 SPL n'était plus ajouté.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ arch/arm/mach-socfpga/board.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm/mach-socfpga/board.c b/arch/arm/mach-socfpga/board.c
+index b202ca258bc..b662afc1ad7 100644
+--- a/arch/arm/mach-socfpga/board.c
++++ b/arch/arm/mach-socfpga/board.c
+@@ -210,8 +210,8 @@ void lmb_arch_add_memory(void)
+ }
+ #endif
+ 
+-#if (defined(CONFIG_TARGET_SOCFPGA_ARRIA10) || \
+-     defined(CONFIG_TARGET_SOCFPGA_GEN5)) && defined(CONFIG_XPL_BUILD)
++#if (defined(CONFIG_ARCH_SOCFPGA_ARRIA10) || \
++     defined(CONFIG_ARCH_SOCFPGA_GEN5)) && defined(CONFIG_XPL_BUILD)
+ unsigned long board_spl_mmc_get_uboot_raw_sector(struct mmc *mmc,
+ 						 unsigned long raw_sect)
+ {
+-- 
+2.53.0
+

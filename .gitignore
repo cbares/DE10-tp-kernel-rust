@@ -1,0 +1,20 @@
+# Sources et fichiers générés, reconstruits par scripts/
+emb/*
+
+# CD Terasic
+DE10-Nano_V.1.1.0_CD/
+
+# Sujets de TP : dépôt git à part (voir README.md)
+/ENSEA_3ESE_socfpga_public/
+
+# Fichiers générés par la compilation des modules noyau
+/tp*/**/*.o
+/tp*/**/*.ko
+/tp*/**/*.mod
+/tp*/**/*.mod.c
+/tp*/**/*.rmeta
+/tp*/**/.*.cmd
+/tp*/**/modules.order
+/tp*/**/Module.symvers
+/tp*/**/.tmp_versions/
+/tp2/4_flip/anim
