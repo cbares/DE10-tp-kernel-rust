@@ -305,7 +305,7 @@ les IP de ce design sur le pont lightweight (`0xff200000`) :
 | 4 interrupteurs | `0xff204000` | GPIO `SW0`–`SW3` (`gpioget`, `gpiomon --edges both`) |
 | 2 boutons | `0xff205000` | GPIO `KEY0`, `KEY1`, actifs à l'état bas (`gpiomon --edges falling`), ou `tp2/4_key` |
 | Interrupt Latency Counter | `0xff230000` | pas de pilote |
-| Frame Reader VIP (HDMI) | `0xff231000` | modules de `tp2/` |
+| Frame Reader VIP (HDMI, 1024x768) | `0xff231000` | modules de `tp2/` |
 
 Les pilotes sysid, JTAG UART, du tactile et du LCD (DE10-Standard) sont activés par `config/linux/30-controlpanel.config`.
 Pour les commandes `gpio*`, ajouter `EXTRA_PACKAGES=gpiod` à `build-rootfs.sh`.
@@ -316,11 +316,12 @@ programmé ou si les ponts ne sont pas activés, l'accès à ces adresses peut b
 ### DE10-Standard + VEEK-MT2S
 
 Même principe, avec `fpga/ControlPanel-DE10-Standard/` et
-`socfpga_cyclone5_de10standard_controlpanel.dtb` (patches `0003` à `0007`). Les 10 LED
+`socfpga_cyclone5_de10standard_controlpanel.dtb` (patches `0003` à `0008`). Les 10 LED
 (`fpga_led0` à `fpga_led9`), les 10 interrupteurs et les 4 boutons sont aux mêmes adresses que
 sur la DE10-Nano. Le Frame Reader est en **800x480** (LCD), avec le pilote `altvipfb` du
-noyau (patch `0006`) : `/dev/fb0` et console texte sur le LCD. Les modules HDMI de `tp2/` ne
-s'y attachent pas. Pour voir aussi les messages du noyau sur le LCD, ajouter `console=tty0`
+noyau (patch `0006`) : `/dev/fb0` et console texte sur le LCD. Les modules de `tp2/` s'y
+attachent si `altvipfb` n'est pas démarré : ajouter `initcall_blacklist=altvipfb_driver_init` à la
+ligne `APPEND` d'`extlinux.conf`. Pour voir aussi les messages du noyau sur le LCD, ajouter `console=tty0`
 avant `console=ttyS0` dans la ligne `APPEND` d'`extlinux.conf`. Le tactile (FT5406) apparaît dans `/dev/input/` ; pour le tester,
 ajouter `EXTRA_PACKAGES=evtest` à `build-rootfs.sh`, puis lancer `evtest` sur la carte. La caméra
 et les capteurs sont décrits, sans pilote : les bus I2C de la caméra sont réservés au Nios II du

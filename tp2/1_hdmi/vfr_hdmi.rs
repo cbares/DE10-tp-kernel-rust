@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0
-//! Pilote minimal du Frame Reader VIP (sortie HDMI du design ControlPanel).
+//! Pilote minimal du Frame Reader VIP (sortie HDMI ou LCD du design ControlPanel).
 
 use kernel::{
     device::{Bound, Core, Device},
@@ -11,9 +11,30 @@ use kernel::{
     time::Delta,
 };
 
-const WIDTH: usize = 1024;
-const HEIGHT: usize = 768;
-const PIXELS: usize = WIDTH * HEIGHT;
+/// Taille de l'écran, en pixels.
+#[derive(Clone, Copy)]
+struct Size {
+    width: usize,
+    height: usize,
+}
+
+impl Size {
+    /// Lit la taille dans le device tree : 1024x768 (DE10-Nano) ou 800x480 (DE10-Standard).
+    fn read(dev: &Device<Bound>) -> Result<Self> {
+        let node = dev.fwnode().ok_or(ENODEV)?;
+        let width: u32 = node.property_read(c"max-width").required_by(dev)?;
+        let height: u32 = node.property_read(c"max-height").required_by(dev)?;
+        // Le Frame Reader lit des mots de 128 bits, donc 4 pixels.
+        if !(4..=4096).contains(&width) || !(1..=4096).contains(&height) || width % 4 != 0 {
+            return Err(EINVAL);
+        }
+        Ok(Self { width: width as usize, height: height as usize })
+    }
+
+    fn pixels(self) -> usize {
+        self.width * self.height
+    }
+}
 
 /// Registres du Frame Reader (offsets en octets).
 mod regs {
@@ -43,7 +64,10 @@ kernel::of_device_table!(
     OF_TABLE,
     MODULE_OF_TABLE,
     <VfrDriver as platform::Driver>::IdInfo,
-    [(of::DeviceId::new(c"altr,vip-frame-reader-9.1"), ())]
+    [
+        (of::DeviceId::new(c"altr,vip-frame-reader-9.1"), ()),  // DE10-Nano
+        (of::DeviceId::new(c"altr,vip-frame-reader-14.0"), ()), // DE10-Standard
+    ]
 );
 
 impl platform::Driver for VfrDriver {
@@ -61,14 +85,15 @@ impl platform::Driver for VfrDriver {
             // SAFETY: aucune allocation DMA n'est en cours pour ce périphérique.
             unsafe { pdev.dma_set_mask_and_coherent(DmaMask::new::<32>())? };
 
-            let image: Coherent<[u32]> = Coherent::zeroed_slice(dev, PIXELS, GFP_KERNEL)?;
-            draw_bars(&image)?;
+            let size = Size::read(dev)?;
+            let image: Coherent<[u32]> = Coherent::zeroed_slice(dev, size.pixels(), GFP_KERNEL)?;
+            draw_bars(&image, size)?;
             let address = u32::try_from(image.dma_handle())?;
 
             Ok(try_pin_init!(Self {
                 regs <- request.iomap_sized::<{ regs::SIZE }>(),
                 _image: image,
-                _: { start(regs.as_ref().get_ref(), dev, address)?; },
+                _: { start(regs.as_ref().get_ref(), dev, address, size)?; },
             }))
         })
     }
@@ -81,18 +106,18 @@ impl platform::Driver for VfrDriver {
 }
 
 /// Huit barres verticales, au format x8r8g8b8.
-fn draw_bars(image: &Coherent<[u32]>) -> Result {
+fn draw_bars(image: &Coherent<[u32]>, size: Size) -> Result {
     // TODO : dessiner huit barres verticales. kernel::dma_write!(image, [i]?, couleur) écrit le
     // pixel i ; les pixels sont rangés ligne par ligne, en x8r8g8b8.
-    let _ = image;
+    let _ = (image, size);
     Ok(())
 }
 
-fn start(regs: &Devres<Regs>, dev: &Device<Bound>, address: u32) -> Result {
+fn start(regs: &Devres<Regs>, dev: &Device<Bound>, address: u32, size: Size) -> Result {
     // TODO : arrêter le Frame Reader, programmer la banque 0 (adresse et dimensions de l'image),
     // sélectionner cette banque, puis démarrer (bit GO de CONTROL). Afficher l'adresse dans dmesg.
     // WORDS compte des mots de 128 bits, SAMPLES des pixels ; INTERLACED vaut 3 (progressif).
-    let _ = (regs, dev, address);
+    let _ = (regs, dev, address, size);
     Err(ENOTSUPP)
 }
 
@@ -107,6 +132,6 @@ kernel::module_platform_driver! {
     type: VfrDriver,
     name: "vfr_hdmi",
     authors: ["ENSEA"],
-    description: "Frame Reader VIP de la DE10-Nano",
+    description: "Frame Reader VIP de ControlPanel",
     license: "GPL",
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
-//! Frame Reader VIP (sortie HDMI de ControlPanel), /dev/vfr avec double tampon.
+//! Frame Reader VIP (sortie HDMI ou LCD de ControlPanel), /dev/vfr avec double tampon.
 //!
-//! Une image fait 1024x768 pixels x8r8g8b8, soit 3145728 octets (B, G, R, X en mémoire).
+//! Un pixel fait 4 octets, x8r8g8b8 (B, G, R, X en mémoire).
 //! - write() remplit l'image cachée. Écrire son dernier octet l'affiche : le pilote échange
 //!   les deux banques, attend la fin de l'image en cours, et revient à la position 0. On peut
 //!   donc écrire des images à la suite, au plus 60 par seconde, sans déchirement.
@@ -29,13 +29,38 @@ use kernel::{
     prelude::*,
     sync::{Arc, Mutex},
     time::Delta,
-    types::Opaque,
+    types::{ForeignOwnable, Opaque},
 };
 
-const WIDTH: usize = 1024;
-const HEIGHT: usize = 768;
-const PIXELS: usize = WIDTH * HEIGHT;
-const IMAGE_SIZE: usize = PIXELS * 4;
+/// Taille de l'écran, en pixels.
+#[derive(Clone, Copy)]
+struct Size {
+    width: usize,
+    height: usize,
+}
+
+impl Size {
+    /// Lit la taille dans le device tree : 1024x768 (DE10-Nano) ou 800x480 (DE10-Standard).
+    fn read(dev: &Device<Bound>) -> Result<Self> {
+        let node = dev.fwnode().ok_or(ENODEV)?;
+        let width: u32 = node.property_read(c"max-width").required_by(dev)?;
+        let height: u32 = node.property_read(c"max-height").required_by(dev)?;
+        // Le Frame Reader lit des mots de 128 bits, donc 4 pixels.
+        if !(4..=4096).contains(&width) || !(1..=4096).contains(&height) || width % 4 != 0 {
+            return Err(EINVAL);
+        }
+        Ok(Self { width: width as usize, height: height as usize })
+    }
+
+    fn pixels(self) -> usize {
+        self.width * self.height
+    }
+
+    /// Taille d'une image, en octets.
+    fn bytes(self) -> usize {
+        self.pixels() * 4
+    }
+}
 
 /// Registres du Frame Reader (offsets en octets).
 mod regs {
@@ -72,6 +97,7 @@ type Regs = IoMem<{ regs::SIZE }>;
 struct Screen {
     #[pin]
     regs: Devres<Regs>,
+    size: Size,
     images: [Coherent<[u32]>; 2],
     /// Numéro de la banque affichée. Le verrou protège aussi les copies et les échanges.
     #[pin]
@@ -80,13 +106,15 @@ struct Screen {
 
 impl Screen {
     fn new(dev: &Device<Bound>, request: IoRequest<'_>) -> Result<Arc<Self>> {
+        let size = Size::read(dev)?;
         let images = [
-            Coherent::zeroed_slice(dev, PIXELS, GFP_KERNEL)?,
-            Coherent::zeroed_slice(dev, PIXELS, GFP_KERNEL)?,
+            Coherent::zeroed_slice(dev, size.pixels(), GFP_KERNEL)?,
+            Coherent::zeroed_slice(dev, size.pixels(), GFP_KERNEL)?,
         ];
         Arc::pin_init(
             try_pin_init!(Self {
                 regs <- request.iomap_sized::<{ regs::SIZE }>(),
+                size,
                 images,
                 front <- new_mutex!(0),
             }),
@@ -150,14 +178,17 @@ impl MiscDevice for VfrFile {
     }
 }
 
-/// Déplacement dans l'image (lseek), de 0 à `IMAGE_SIZE`.
+/// Déplacement dans l'image (lseek), de 0 à la taille de l'image.
 ///
 /// # Safety
 ///
 /// `file` doit être un fichier ouvert sur /dev/vfr.
 unsafe extern "C" fn llseek(file: *mut bindings::file, offset: i64, whence: i32) -> i64 {
+    // SAFETY: le fichier est valide, et `private_data` vient de `into_foreign()` après `open`.
+    // Il n'est libéré qu'à la fermeture, après le dernier appel système sur ce fichier.
+    let size = unsafe { <Arc<Screen> as ForeignOwnable>::borrow((*file).private_data) }.size;
     // SAFETY: le noyau appelle cette fonction avec un fichier valide.
-    unsafe { bindings::fixed_size_llseek(file, offset, whence, IMAGE_SIZE as i64) }
+    unsafe { bindings::fixed_size_llseek(file, offset, whence, size.bytes() as i64) }
 }
 
 const OPTIONS: MiscDeviceOptions = MiscDeviceOptions { name: c"vfr" };
@@ -237,7 +268,10 @@ kernel::of_device_table!(
     OF_TABLE,
     MODULE_OF_TABLE,
     <VfrDriver as platform::Driver>::IdInfo,
-    [(of::DeviceId::new(c"altr,vip-frame-reader-9.1"), ())]
+    [
+        (of::DeviceId::new(c"altr,vip-frame-reader-9.1"), ()),  // DE10-Nano
+        (of::DeviceId::new(c"altr,vip-frame-reader-14.0"), ()), // DE10-Standard
+    ]
 );
 
 impl platform::Driver for VfrDriver {
@@ -291,6 +325,6 @@ kernel::module_platform_driver! {
     type: VfrDriver,
     name: "vfr_flip",
     authors: ["ENSEA"],
-    description: "Frame Reader VIP de la DE10-Nano, /dev/vfr en double tampon",
+    description: "Frame Reader VIP de ControlPanel, /dev/vfr en double tampon",
     license: "GPL",
 }

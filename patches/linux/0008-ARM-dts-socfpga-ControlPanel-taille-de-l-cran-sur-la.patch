@@ -1,0 +1,54 @@
+From d433af3d803ec3b0ed5af65a5ff2dbe348bc9f7f Mon Sep 17 00:00:00 2001
+From: cbares <38895035+cbares@users.noreply.github.com>
+Date: Tue, 1 Dec 2026 20:39:50 +0100
+Subject: [PATCH] =?UTF-8?q?ARM:=20dts:=20socfpga:=20ControlPanel=20:=20tai?=
+ =?UTF-8?q?lle=20de=20l'=C3=A9cran=20sur=20la=20DE10-Nano?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+max-width et max-height du Frame Reader, comme sur la DE10-Standard : les
+modules du TP2 fonctionnent ainsi sur les deux cartes.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../intel/socfpga/socfpga_cyclone5_de10nano_controlpanel.dts  | 4 +++-
+ .../socfpga/socfpga_cyclone5_de10standard_controlpanel.dts    | 4 ++--
+ 2 files changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10nano_controlpanel.dts b/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10nano_controlpanel.dts
+index 0eabb904cb510..787c38c8bd9b6 100644
+--- a/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10nano_controlpanel.dts
++++ b/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10nano_controlpanel.dts
+@@ -135,10 +135,12 @@ ilc@30000 {
+ 
+ 	/*
+ 	 * Frame Reader VIP de la sortie HDMI (1024x768, 8 bits x 4 canaux,
+-	 * port mémoire 128 bits). Pas de pilote dans Linux 7.1 : nœud descriptif.
++	 * port mémoire 128 bits). Pilotes : modules du TP2, qui lisent la taille ici.
+ 	 */
+ 	display@31000 {
+ 		compatible = "altr,vip-frame-reader-9.1";
+ 		reg = <0x31000 0x80>;
++		max-width = <1024>;
++		max-height = <768>;
+ 	};
+ };
+diff --git a/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts b/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts
+index 44dfe0b59c54c..e68ec4baa410e 100644
+--- a/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts
++++ b/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts
+@@ -142,8 +142,8 @@ key_pio: gpio@5000 {
+ 
+ 	/*
+ 	 * Frame Reader VIP, 800x480 (LCD de la VEEK-MT2S), pilote altvipfb.
+-	 * Volontairement sans « altr,vip-frame-reader-9.1 » : les modules du
+-	 * TP2 programment du 1024x768, la résolution de la DE10-Nano.
++	 * Les modules du TP2 s'y attachent aussi, si altvipfb n'est pas démarré
++	 * (initcall_blacklist=altvipfb_driver_init).
+ 	 */
+ 	display@31000 {
+ 		compatible = "altr,vip-frame-reader-14.0";
+-- 
+2.53.0
+

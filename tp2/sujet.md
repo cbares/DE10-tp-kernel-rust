@@ -1,10 +1,21 @@
-# TP2 : modules Rust pour l'affichage HDMI
+# TP2 : modules Rust pour l'affichage
 
-Carte : **DE10-Nano** et son design **ControlPanel**. Durée : 4 h.
+Cartes : **DE10-Standard + VEEK-MT2S** (LCD) ou **DE10-Nano** (écran HDMI), avec le design
+**ControlPanel**. Durée : 4 h.
+
+| | DE10-Standard + VEEK-MT2S | DE10-Nano |
+|---|---|---|
+| `BOARD` | `de10-standard` | `de10-nano` |
+| Écran | LCD, 800×480 | HDMI, 1024×768 |
+| Taille d'une image | 1536000 octets | 3145728 octets |
+| `compatible` du Frame Reader | `altr,vip-frame-reader-14.0` | `altr,vip-frame-reader-9.1` |
+
+Le même code fonctionne sur les deux cartes : les modules lisent la taille de l'écran dans le
+device tree.
 
 | Étape | À écrire | But |
 |---|---|---|
-| [1](1_hdmi/vfr_hdmi.rs) | module `vfr_hdmi` | Afficher une image fixe en HDMI |
+| [1](1_hdmi/vfr_hdmi.rs) | module `vfr_hdmi` | Afficher une image fixe |
 | [2](2_dev/vfr_dev.rs) | module `vfr_dev` et [client](client/vfr_client.c) | Modifier l'image par `/dev/vfr` |
 | [3](3_flip/vfr_flip.rs), **notée en plus** | module `vfr_flip` | Double tampon, sans déchirement |
 | [4](4_key/key.rs), **bonus** | module `key` et [client](client/key_client.c) | Interruptions des boutons |
@@ -15,8 +26,27 @@ fonctions renvoient `ENOTSUPP`.
 
 ## 0. Préparation
 
-Le TP1 utilisait la DE10-Standard. Le noyau et le système de fichiers sont communs, mais il faut
-un autre U-Boot et une carte SD pour la DE10-Nano. Le dossier `emb/` du TP1 doit être présent :
+Faites **seulement** la partie qui concerne votre carte.
+
+### DE10-Standard
+
+Gardez la carte SD du TP1. Au TP1, le pilote `altvipfb` du noyau utilisait le Frame Reader : il faut
+l'empêcher de démarrer, pour laisser la place à vos modules. Sur la carte :
+
+```bash
+mount /dev/mmcblk0p1 /mnt
+sed -i '/APPEND/ s/$/ initcall_blacklist=altvipfb_driver_init/' /mnt/extlinux/extlinux.conf
+cat /mnt/extlinux/extlinux.conf         # l'option doit y être une seule fois
+umount /mnt
+reboot
+```
+
+La console texte n'apparaît plus sur le LCD, et `/dev/fb0` n'existe plus. C'est voulu.
+
+### DE10-Nano
+
+Le noyau et le système de fichiers du TP1 conviennent, mais il faut un autre U-Boot et une carte SD
+pour la DE10-Nano. Le dossier `emb/` du TP1 doit être présent :
 
 ```bash
 export BOARD=de10-nano                  # dans chaque terminal
@@ -31,7 +61,9 @@ scripts/build-sdcard.sh /dev/sdX        # la carte SD est entièrement effacée
 - Branchez un écran HDMI **avant** la mise sous tension.
 - U-Boot doit afficher `--- FPGA ready ---`, et LED0 clignoter.
 
-Pour chaque étape, sur le PC :
+### Pour chaque étape
+
+Sur le PC :
 
 ```bash
 source env.sh                           # une fois par terminal
@@ -39,10 +71,10 @@ make -C tp2/1_hdmi
 scp tp2/1_hdmi/vfr_hdmi.ko root@<ip>:
 ```
 
-## 1. Image fixe en HDMI
+## 1. Image fixe
 
-Le **Frame Reader** (`0xff231000`) lit une image en DDR et l'envoie à la sortie HDMI :
-1024×768 à 60 Hz, 4 octets par pixel (`x8r8g8b8`). Il possède deux **banques**, c'est-à-dire
+Le **Frame Reader** (`0xff231000`) lit une image en DDR et l'envoie à l'écran, à 60 Hz
+environ, 4 octets par pixel (`x8r8g8b8`). Il possède deux **banques**, c'est-à-dire
 deux descriptions d'image ; on n'utilise ici que la banque 0.
 
 | Offset | Registre | Contenu |
@@ -63,10 +95,12 @@ deux descriptions d'image ; on n'utilise ici que la banque 0.
 | `+0x14` | HEIGHT | hauteur |
 | `+0x18` | INTERLACED | 3 : progressif |
 
-1. Quelle est la taille d'une image ? Pourquoi l'allouer avec `Coherent` plutôt qu'avec `KVec` ?
+1. Quelle est la taille d'une image ? Où `Size::read` la trouve-t-elle ? Pourquoi l'allouer avec `Coherent` plutôt qu'avec `KVec` ?
 2. Complétez `start`, `draw_bars`, puis `stop`.
 3. Pourquoi `stop` doit-elle attendre avant que l'image soit libérée ?
 4. Chargez le module : huit barres de couleur s'affichent. Déchargez-le.
+5. Pourquoi la table `OF_TABLE` contient-elle deux noms ? Que se passe-t-il, sur la DE10-Standard, si
+   `altvipfb` a démarré avant votre module ?
 
 ## 2. Image modifiable : `/dev/vfr`
 
@@ -80,16 +114,17 @@ d'enregistrement du périphérique est fourni.
 
 ```bash
 rmmod vfr_hdmi; insmod vfr_dev.ko
-head -c 3145728 /dev/urandom > /dev/vfr
-head -c 1572864 /dev/zero > /dev/vfr          # moitié haute en noir
+TAILLE=1536000                                # 3145728 sur la DE10-Nano
+head -c $TAILLE /dev/urandom > /dev/vfr
+head -c $((TAILLE / 2)) /dev/zero > /dev/vfr  # moitié haute en noir
 cp /dev/vfr image.raw                         # relecture
-ls -l image.raw                               # 3145728 octets
+ls -l image.raw                               # la taille de l'image
 ```
 
-4. Affichez une photo. Sur le PC :
+4. Affichez une photo. Sur le PC (800:480, ou 1024:768 sur la DE10-Nano) :
 
 ```bash
-ffmpeg -i photo.jpg -vf scale=1024:768 -pix_fmt bgr0 -f rawvideo photo.raw
+ffmpeg -i photo.jpg -vf scale=800:480 -pix_fmt bgr0 -f rawvideo photo.raw
 scp photo.raw root@<ip>:
 ```
 
@@ -123,22 +158,23 @@ on échange.
 
 ```bash
 rmmod vfr_dev; insmod vfr_flip.ko
-time sh -c 'head -c 377487360 /dev/zero > /dev/vfr'    # 120 images
+time head -c $((120 * TAILLE)) /dev/zero > /dev/vfr    # 120 images
 ./vfr_client anim
 ```
 
-Combien de temps prennent au minimum 120 images ? La barre est-elle encore coupée ? Combien d'images par
-seconde mesure votre client ? Pourquoi ne peut-il pas dépasser 60 ?
+Combien de temps prennent au minimum 120 images ? La barre est-elle encore coupée ?
+Combien d'images par seconde mesure votre client ? Pourquoi ne peut-il pas dépasser 60 ?
 
 ## 4. Boutons et interruptions (bonus)
 
 Jusqu'ici, le module surveillait un registre. Ici, c'est le matériel qui prévient : chaque appui
 déclenche une interruption. `/dev/key` fait attendre le programme jusqu'à l'appui.
 
-1. Dans le device tree de la DE10-Nano, retrouvez le nœud `tp-keys`. Que signifie
+1. Dans le device tree de votre carte, retrouvez le nœud `tp-keys`. Que signifie
    `interrupts-extended` ? Quel pilote gère les registres du PIO ?
 2. Complétez `handle_threaded`, `wait` et `read_iter` dans [key.rs](4_key/key.rs).
-3. Testez :
+3. Testez. Sur la DE10-Standard, le relâchement compte aussi : le PIO y est construit pour détecter
+   les deux fronts.
 
 ```bash
 insmod key.ko

@@ -9,7 +9,7 @@ Bitstream du design de démonstration **ControlPanel** de Terasic, recopié tel 
 | Conversion | `quartus_cpf -c -o bitstream_compression=on DE10_NANO_SOC_FB.sof soc_system.rbf` (rbf compressé) |
 | SW10 | **ON OFF ON OFF ON** (MSEL `01010`, FPPx32 avec compression) |
 | FPGA | Cyclone V `5CSEBA6U23I7` (DE10-Nano uniquement) |
-| DTB associé | `socfpga_cyclone5_de10nano_controlpanel.dtb` (`design.conf`, `patches/linux/0002-*` et `0007-*`) |
+| DTB associé | `socfpga_cyclone5_de10nano_controlpanel.dtb` (`design.conf`, `patches/linux/0002-*`, `0007-*` et `0008-*`) |
 
 Le rbf étant compressé, il ne se charge pas avec le réglage du TP1 (SW10 tout sur ON,
 MSEL `00000`) : U-Boot affiche alors `Command 'load' failed: Error -6`. Une fois chargé,

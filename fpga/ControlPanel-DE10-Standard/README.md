@@ -11,7 +11,7 @@ de la carte fille **VEEK-MT2S**, recopié tel quel.
 | Qsys | `quartus-soc_system.qsys` (Quartus 16.1) : référence, plus complet que le dts |
 | SW10 | ON OFF ON OFF ON (MSEL `01010`, readme de l'image Terasic `VEEK_MT2S_LXDE`) |
 | FPGA | Cyclone V `5CSXFC6D6F31C6` (DE10-Standard uniquement) |
-| DTB associé | `socfpga_cyclone5_de10standard_controlpanel.dtb` (`design.conf`, `patches/linux/0004-*` à `0007-*`) |
+| DTB associé | `socfpga_cyclone5_de10standard_controlpanel.dtb` (`design.conf`, `patches/linux/0004-*` à `0008-*`) |
 
 Empreinte SHA-256 (`sha256sum -c SHA256SUMS`) :
 
