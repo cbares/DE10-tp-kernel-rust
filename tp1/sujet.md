@@ -119,23 +119,32 @@ head -c 1536000 /dev/zero > /dev/fb0         # écran noir
 - **Q11.** D'où vient le nombre 1536000 ? Quel nœud du device tree donne au pilote la taille de
   l'écran ?
 
-Complétez [fb_client.c](client_fb/fb_client.c). Il se compile **sur le PC** :
+Le programme client est à écrire **en Rust**. Complétez [main.rs](client_fb_rust/src/main.rs) ; les
+structures de `<linux/fb.h>` sont fournies dans [fb.rs](client_fb_rust/src/fb.rs). Il se compile
+**sur le PC** :
 
 ```bash
+rustup target add armv7-unknown-linux-gnueabihf      # une seule fois
 source env.sh
-make -C tp1/client_fb
-scp tp1/client_fb/fb_client root@<ip>:
+make -C tp1/client_fb_rust
+scp tp1/client_fb_rust/fb_client root@<ip>:
 ```
 
-1. Complétez `screen_open`, puis `fill_rect` et `draw_bars`. Sur la carte : `./fb_client`.
-2. Complétez `animate`. Sur la carte : `./fb_client anim`.
+1. Complétez `Screen::open` et `drop`, puis `set`, `fill_rect` et `draw_bars`. Sur la carte :
+   `./fb_client`.
+2. **Facultatif** : complétez `animate`. Sur la carte : `./fb_client anim`.
+
+Pour comparer (facultatif), le même programme est à compléter en C dans
+[fb_client.c](client_fb/fb_client.c) (`make -C tp1/client_fb`).
 
 La console texte dessine aussi dans cette image. Pour l'arrêter :
 `echo 0 > /sys/class/vtconsole/vtcon1/bind` (1 pour la remettre).
 
 - **Q12.** Que fait `mmap` ? Pourquoi n'y a-t-il plus besoin de `write` pour modifier l'image ?
+- **Q12 bis.** Quels appels demandent `unsafe` ? Que doit vérifier `Screen::open` pour que `set` soit
+  sûre ? Que se passerait-il en C avec un pixel en dehors de l'écran ?
 - **Q13.** Pourquoi utiliser `line_length` plutôt que `width * 4` ?
-- **Q14.** Le carré est-il toujours dessiné proprement ? D'où vient le défaut ? (On le corrigera
+- **Q14** (facultatif, avec `animate`). Le carré est-il toujours dessiné proprement ? D'où vient le défaut ? (On le corrigera
   au TP2.)
 
 ## 7. Premier module en Rust

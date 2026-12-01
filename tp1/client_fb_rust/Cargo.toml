@@ -1,0 +1,11 @@
+[package]
+name = "fb_client"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+libc = "0.2"
+
+[lints.rust]
+# avertissements sans effet de l'édition de liens statique
+linker_messages = "allow"

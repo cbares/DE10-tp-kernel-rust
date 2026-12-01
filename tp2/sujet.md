@@ -16,9 +16,9 @@ device tree.
 | Étape | À écrire | But |
 |---|---|---|
 | [1](1_hdmi/vfr_hdmi.rs) | module `vfr_hdmi` | Afficher une image fixe |
-| [2](2_dev/vfr_dev.rs) | module `vfr_dev` et [client](client/vfr_client.c) | Modifier l'image par `/dev/vfr` |
+| [2](2_dev/vfr_dev.rs) | module `vfr_dev` et [client](client_rust/src/bin/vfr_client.rs) | Modifier l'image par `/dev/vfr` |
 | [3](3_flip/vfr_flip.rs), **notée en plus** | module `vfr_flip` | Double tampon, sans déchirement |
-| [4](4_key/key.rs), **bonus** | module `key` et [client](client/key_client.c) | Interruptions des boutons |
+| [4](4_key/key.rs), **bonus** | module `key` et [client](client_rust/src/bin/key_client.rs) | Interruptions des boutons |
 
 Les étapes 1 et 2 sont obligatoires. Le code est à compléter aux endroits marqués `TODO`. Un module
 incomplet compile, parfois avec des avertissements sur ce qui n'est pas encore utilisé ; ses
@@ -130,18 +130,24 @@ scp photo.raw root@<ip>:
 
 puis, sur la carte, `cat photo.raw > /dev/vfr`.
 
-5. Complétez le programme client [vfr_client.c](client/vfr_client.c) : `write_frame` et
-   `draw_gradient`, puis `draw_bar`. Sur le PC :
+5. Écrivez le programme client **en Rust** : complétez `fill` et `write_frame` dans
+   [lib.rs](client_rust/src/lib.rs), puis `draw_gradient` et `draw_bar` dans
+   [vfr_client.rs](client_rust/src/bin/vfr_client.rs). Sur le PC :
 
 ```bash
-make -C tp2/client
-scp tp2/client/vfr_client root@<ip>:
+rustup target add armv7-unknown-linux-gnueabihf      # une seule fois
+make -C tp2/client_rust
+scp tp2/client_rust/vfr_client root@<ip>:
 ```
 
    Sur la carte, lancez `./vfr_client`, puis `./vfr_client anim`. Quel défaut voyez-vous pendant
    l'animation ? D'où vient-il ?
-6. Pourquoi `write_frame` doit-elle recommencer après une écriture partielle ? Au TP1, le client
+6. Que fait `write_all` de plus que `write` ? Pourquoi ce client n'a-t-il pas besoin d'`unsafe`, à la
+   différence de celui du TP1 ? Au TP1, le client
    utilisait `mmap` : que faudrait-il ajouter au module pour faire de même ?
+
+Pour comparer (facultatif), les clients sont aussi à compléter en C dans `client/`
+(`make -C tp2/client`).
 
 ## 3. Double tampon (notée en plus)
 
@@ -185,6 +191,6 @@ grep -E 'key[01]' /proc/interrupts   # nombre d'interruptions
 4. Pourquoi le gestionnaire d'interruption est-il un *thread* ? Qu'est-ce qui serait interdit sinon ?
 5. Pourquoi `wait_interruptible` reçoit-elle le verrou ? Que se passerait-il si un appui arrivait
    entre le test du compteur et la mise en sommeil ?
-6. Complétez [key_client.c](client/key_client.c) : chaque appui change la couleur de l'écran. Il
+6. Complétez [key_client.rs](client_rust/src/bin/key_client.rs) : chaque appui change la couleur de l'écran. Il
    utilise `vfr_dev` ou `vfr_flip`.
 7. Quelle part du processeur le client utilise-t-il pendant l'attente (`top`) ?

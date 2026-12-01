@@ -20,3 +20,7 @@ DE10-Nano_V.1.1.0_CD/
 /tp1/client_fb/fb_client
 /tp2/client/vfr_client
 /tp2/client/key_client
+/tp1/client_fb_rust/fb_client
+/tp2/client_rust/vfr_client
+/tp2/client_rust/key_client
+/tp*/**/target/

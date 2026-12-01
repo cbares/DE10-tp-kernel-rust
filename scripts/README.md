@@ -56,6 +56,9 @@ sudo apt install git build-essential bc bison flex libssl-dev libgnutls28-dev \
 Les scripts font des commits (`git am`) : configurer une fois `git config --global user.name` et
 `user.email`.
 
+Pour les programmes clients en Rust : `rustup target add armv7-unknown-linux-gnueabihf`. Celui du TP1
+télécharge la bibliothèque `libc` sur crates.io à la première compilation.
+
 Pour le support Rust du noyau : `rustup`, puis `rustup component add rust-src` et
 `cargo install --locked bindgen-cli`, ainsi que `clang`.
 

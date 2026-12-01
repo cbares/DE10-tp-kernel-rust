@@ -1,0 +1,7 @@
+# Compilation croisée pour la carte. crt-static : indépendant de la libc de la carte.
+[build]
+target = "armv7-unknown-linux-gnueabihf"
+
+[target.armv7-unknown-linux-gnueabihf]
+linker = "arm-linux-gnueabihf-gcc"
+rustflags = ["-C", "target-feature=+crt-static", "-C", "relocation-model=static"]

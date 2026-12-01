@@ -1,0 +1,8 @@
+[package]
+name = "tp2_client"
+version = "0.1.0"
+edition = "2024"
+
+[lints.rust]
+# avertissements sans effet de l'édition de liens statique
+linker_messages = "allow"
