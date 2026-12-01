@@ -10,6 +10,8 @@ Les premières étapes sont automatisées par les scripts de `scripts/`. **Lisez
 avant de le lancer** : les questions portent sur ce qu'il fait. Profitez des compilations pour y
 répondre.
 
+Documentation Rust (noyau, `libc`, bibliothèque standard) : [references.md](../references.md).
+
 ## 0. Préparation
 
 1. Installez les paquets de la section « Prérequis » de
@@ -144,8 +146,12 @@ La console texte dessine aussi dans cette image. Pour l'arrêter :
 - **Q12 bis.** Quels appels demandent `unsafe` ? Que doit vérifier `Screen::open` pour que `set` soit
   sûre ? Que se passerait-il en C avec un pixel en dehors de l'écran ?
 - **Q13.** Pourquoi utiliser `line_length` plutôt que `width * 4` ?
-- **Q14** (facultatif, avec `animate`). Le carré est-il toujours dessiné proprement ? D'où vient le défaut ? (On le corrigera
-  au TP2.)
+- **Q14** (facultatif, avec `animate`). Le carré est-il toujours dessiné proprement ? D'où
+  vient le défaut ? (On le corrigera au TP2.)
+
+- **Q14 bis** (facultatif). Réécrivez la projection avec la bibliothèque `memmap2`
+  (`MmapOptions::len` et `map_raw`, après `cargo add memmap2` dans `tp1/client_fb_rust/`). Quels blocs
+  `unsafe` disparaissent, lesquels restent, et pourquoi ? Pourquoi `map_raw` plutôt que `map_mut` ?
 
 ## 7. Premier module en Rust
 

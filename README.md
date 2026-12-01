@@ -7,6 +7,8 @@ Deux TP sur les cartes SoC-FPGA de Terasic :
 | TP1 | [Système Linux, premiers modules en Rust, affichage sur le LCD](tp1/sujet.md) | DE10-Standard + VEEK-MT2S |
 | TP2 | [Modules Rust pour l'affichage](tp2/sujet.md) | DE10-Standard + VEEK-MT2S ou DE10-Nano |
 
+Documentation utile : [références Rust](references.md).
+
 ## Bitstreams du FPGA
 
 Ils ne sont pas dans ce dépôt : téléchargez celui de votre carte sur Moodle, puis

@@ -80,6 +80,7 @@ config/linux/     fragments Kconfig du noyau (options du TP, Rust, pilotes Contr
 fpga/             bitstreams, un dossier par design avec son origine (ControlPanel)
 expand_rootfs.sh  agrandit le rootfs, à lancer sur la carte (installé par build-rootfs.sh)
 tp1/ tp2/         sujets, modules noyau en Rust (hors de l'arbre du noyau) et programmes clients
+references.md     documentation Rust pour les étudiants (noyau, libc, std)
 env.sh            ARCH, CROSS_COMPILE, LOCALVERSION et PATH pour les commandes manuelles
 emb/              sources et résultats (non versionné)
 ```

@@ -24,6 +24,8 @@ Les étapes 1 et 2 sont obligatoires. Le code est à compléter aux endroits mar
 incomplet compile, parfois avec des avertissements sur ce qui n'est pas encore utilisé ; ses
 fonctions renvoient `ENOTSUPP`.
 
+Documentation Rust (noyau, `libc`, bibliothèque standard) : [references.md](../references.md).
+
 ## 0. Préparation
 
 Faites **seulement** la partie qui concerne votre carte.
