@@ -1,0 +1,57 @@
+From d2273bf72768216b87ac421594cc9bb2ea452ea5 Mon Sep 17 00:00:00 2001
+From: cbares <38895035+cbares@users.noreply.github.com>
+Date: Tue, 1 Dec 2026 11:37:29 +0100
+Subject: [PATCH] ARM: dts: socfpga: ControlPanel : boutons KEY0 et KEY1 pour
+ le TP2
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Nœud tp-keys (compatible « ensea,tp-keys ») : une interruption par bouton,
+au travers du PIO, pour le module key du TP2.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ .../socfpga/socfpga_cyclone5_de10nano_controlpanel.dts     | 7 +++++++
+ .../socfpga/socfpga_cyclone5_de10standard_controlpanel.dts | 7 +++++++
+ 2 files changed, 14 insertions(+)
+
+diff --git a/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10nano_controlpanel.dts b/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10nano_controlpanel.dts
+index 72014f3f809a1..0eabb904cb510 100644
+--- a/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10nano_controlpanel.dts
++++ b/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10nano_controlpanel.dts
+@@ -64,6 +64,13 @@ led-7 {
+ 			default-state = "off";
+ 		};
+ 	};
++
++	/* KEY0 et KEY1, pour le module key du TP2 : le PIO détecte les appuis */
++	tp-keys {
++		compatible = "ensea,tp-keys";
++		interrupts-extended = <&button_pio 0 IRQ_TYPE_EDGE_FALLING>,
++				      <&button_pio 1 IRQ_TYPE_EDGE_FALLING>;
++	};
+ };
+ 
+ &fpga {
+diff --git a/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts b/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts
+index 603611bad9e24..44dfe0b59c54c 100644
+--- a/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts
++++ b/arch/arm/boot/dts/intel/socfpga/socfpga_cyclone5_de10standard_controlpanel.dts
+@@ -87,6 +87,13 @@ led-9 {
+ 			default-state = "off";
+ 		};
+ 	};
++
++	/* KEY0 et KEY1, pour le module key du TP2 : le PIO détecte les deux fronts */
++	tp-keys {
++		compatible = "ensea,tp-keys";
++		interrupts-extended = <&key_pio 0 IRQ_TYPE_EDGE_BOTH>,
++				      <&key_pio 1 IRQ_TYPE_EDGE_BOTH>;
++	};
+ };
+ 
+ &fpga {
+-- 
+2.53.0
+

@@ -17,4 +17,6 @@ DE10-Nano_V.1.1.0_CD/
 /tp*/**/modules.order
 /tp*/**/Module.symvers
 /tp*/**/.tmp_versions/
-/tp2/4_flip/anim
+/tp1/client_fb/fb_client
+/tp2/client/vfr_client
+/tp2/client/key_client

@@ -11,7 +11,7 @@ de la carte fille **VEEK-MT2S**, recopié tel quel.
 | Qsys | `quartus-soc_system.qsys` (Quartus 16.1) : référence, plus complet que le dts |
 | SW10 | ON OFF ON OFF ON (MSEL `01010`, readme de l'image Terasic `VEEK_MT2S_LXDE`) |
 | FPGA | Cyclone V `5CSXFC6D6F31C6` (DE10-Standard uniquement) |
-| DTB associé | `socfpga_cyclone5_de10standard_controlpanel.dtb` (`design.conf`, `patches/linux/0004-*` à `0006-*`) |
+| DTB associé | `socfpga_cyclone5_de10standard_controlpanel.dtb` (`design.conf`, `patches/linux/0004-*` à `0007-*`) |
 
 Empreinte SHA-256 (`sha256sum -c SHA256SUMS`) :
 
@@ -41,5 +41,11 @@ Présents dans le `.qsys` mais non décrits dans le DTB : audio (`0xff200000`), 
 JTAG UART (`0xff202000`), mixeur VIP (`0xff232000`), afficheur 7 segments (`0xff233000`), infrarouge
 (`0xff234000`), entrée vidéo (`0xff236000` à `0xff23b000`).
 
-Un **Nios II** du design accède aussi aux LED, au JTAG UART, à la caméra et à ses deux bus I2C.
+**Trajet de l'image** : DDR3 du HPS → `f2h_axi_slave` (pont FPGA→HPS, pas le port
+`f2h_sdram0`) → Frame Reader → mixeur VIP → LCD. Linux ne règle que le Frame Reader, par le pont
+lightweight ; `bridge enable` dans U-Boot active aussi le pont FPGA→HPS, indispensable à l'image.
+
+Un **Nios II**, qui démarre avec le FPGA, configure les IP vidéo au démarrage (manuel Terasic
+« VEEK-MT2S Control Panel », 1.1). Il est relié au mixeur, mais pas au Frame Reader.
+Il accède aussi aux LED, au JTAG UART, à la caméra et à ses deux bus I2C.
 Ces deux bus sont désactivés dans le DTB, pour que Linux ne s'en serve pas en même temps.

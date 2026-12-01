@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 //! Pilote minimal du PIO des LED (design ControlPanel).
 //!
-//! insmod leds.ko motif=0x55 : affiche le motif sur les 8 LED ; rmmod les éteint.
+//! insmod leds.ko motif=0x55 : affiche le motif sur les LED ; rmmod les éteint.
 //!
 //! Le noyau utilise déjà ce PIO (gpio-leds et altera_gpio) : il faut d'abord les détacher,
 //! voir le sujet.
@@ -63,7 +63,7 @@ impl platform::Driver for LedsDriver {
 }
 
 /// Affiche `motif` sur les LED (bit n = LED n).
-fn show(regs: &Devres<Regs>, dev: &Device<Bound>, motif: u8) -> Result {
+fn show(regs: &Devres<Regs>, dev: &Device<Bound>, motif: u16) -> Result {
     // TODO : obtenir l'accès aux registres avec regs.access(dev), puis écrire le motif dans
     // DATA avec write32, et l'afficher dans dmesg avec dev_info!
     let _ = (regs, dev, motif);
@@ -74,10 +74,10 @@ kernel::module_platform_driver! {
     type: LedsDriver,
     name: "leds",
     authors: ["ENSEA"],
-    description: "PIO des LED de la DE10-Nano",
+    description: "PIO des LED de ControlPanel",
     license: "GPL",
     params: {
-        motif: u8 {
+        motif: u16 {
             default: 0x55,
             description: "Motif affiché sur les LED",
         },

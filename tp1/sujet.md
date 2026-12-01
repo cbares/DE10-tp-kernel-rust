@@ -1,32 +1,23 @@
-# TP1 : système Linux et premier module en Rust
+# TP1 : système Linux, premiers modules en Rust, affichage sur le LCD
+
+Carte : **DE10-Standard + VEEK-MT2S**. Durée : 4 h.
 
 À la fin de ce TP, votre carte démarre un Linux que vous avez compilé, le FPGA est programmé
-au démarrage, et vous avez chargé votre premier module noyau en Rust.
+au démarrage, votre premier pilote en Rust commande les LED, et votre programme dessine sur
+le LCD.
 
-Les étapes du TP sont automatisées par les scripts de `scripts/`. **Lisez chaque script avant
-de le lancer** : les questions portent sur ce qu'il fait. Profitez des compilations pour y
+Les premières étapes sont automatisées par les scripts de `scripts/`. **Lisez chaque script
+avant de le lancer** : les questions portent sur ce qu'il fait. Profitez des compilations pour y
 répondre.
-
-Repérez votre carte, puis utilisez ses valeurs dans tout le sujet :
-
-| | DE10-Nano | DE10-Standard + VEEK-MT2S |
-|---|---|---|
-| `BOARD` | `de10-nano` | `de10-standard` |
-| Bitstream (Moodle) | `ControlPanel-DE10-Nano.rbf` | `ControlPanel-DE10-Standard.rbf` |
-| Dossier du bitstream | `fpga/ControlPanel` | `fpga/ControlPanel-DE10-Standard` |
-| DTB du noyau seul | `socfpga_cyclone5_de10nano.dtb` | `socfpga_cyclone5_de10standard.dtb` |
-| DTB ControlPanel | `socfpga_cyclone5_de10nano_controlpanel.dtb` | `socfpga_cyclone5_de10standard_controlpanel.dtb` |
-
-Dans chaque terminal : `export BOARD=de10-nano` (ou `de10-standard`). Ne mélangez pas les
-fichiers des deux cartes.
 
 ## 0. Préparation
 
 1. Installez les paquets de la section « Prérequis » de
    [scripts/README.md](../scripts/README.md) (déjà fait sur les PC de l'école).
-2. Téléchargez sur Moodle le bitstream de votre carte, et installez-le :
-   `scripts/add-rbf.sh ~/Téléchargements/ControlPanel-DE10-Nano.rbf`
-3. Carte éteinte, placez les interrupteurs SW10 (MSEL) 1 à 5 sur **ON OFF ON OFF ON**.
+2. Dans **chaque** terminal, choisissez la carte : `export BOARD=de10-standard`
+3. Téléchargez le bitstream sur Moodle, et installez-le :
+   `scripts/add-rbf.sh ~/Téléchargements/ControlPanel-DE10-Standard.rbf`
+4. Carte éteinte, placez les interrupteurs SW10 (MSEL) 1 à 5 sur **ON OFF ON OFF ON**.
 
 ## 1. U-Boot
 
@@ -43,13 +34,15 @@ Ce numéro fixe l'adresse MAC de votre carte : **deux binômes ne doivent pas av
 
 ## 2. Noyau
 
+Lancez-le dans un second terminal, pendant la compilation d'U-Boot.
+
 ```bash
 scripts/build-kernel.sh
 ```
 
 - **Q4.** Qu'est-ce qu'un *defconfig* ? Que font les fichiers de `config/linux/` ?
-- **Q5.** À quoi sert un *device tree* ? Comparez
-  les deux sources `.dts` de votre carte (dossier
+- **Q5.** À quoi sert un *device tree* ? Comparez `socfpga_cyclone5_de10standard.dts` et
+  `socfpga_cyclone5_de10standard_controlpanel.dts` (dossier
   `emb/linux-socfpga/arch/arm/boot/dts/intel/socfpga/`) : que décrit le second en plus ?
 
 ## 3. Système de fichiers racine
@@ -73,7 +66,7 @@ On démarre d'abord avec le device tree du noyau `linux-socfpga`, **sans program
 ```bash
 lsblk
 FPGA= scripts/build-sdcard.sh /dev/sdX
-minicom -D /dev/ttyUSB0                  # port série USB de la carte (J4 sur la DE10-Nano)
+minicom -D /dev/ttyUSB0                  # port série USB de la carte
 ```
 
 - **Q8.** Quelles sont les trois partitions, et que contient chacune ? Comment la ROM du SoC
@@ -90,7 +83,7 @@ Il n'est pas nécessaire de refaire la carte.
 Depuis le PC :
 
 ```bash
-scp fpga/ControlPanel/soc_system.rbf root@<ip>:    # dossier de votre carte
+scp fpga/ControlPanel-DE10-Standard/soc_system.rbf root@<ip>:
 ```
 
 Puis sur la carte :
@@ -98,44 +91,58 @@ Puis sur la carte :
 ```bash
 mount /dev/mmcblk0p1 /mnt
 cp soc_system.rbf /mnt/
-vi /mnt/extlinux/extlinux.conf      # remplacer le DTB de la ligne FDT par
-                                    # le DTB ControlPanel de votre carte
+vi /mnt/extlinux/extlinux.conf      # ligne FDT : socfpga_cyclone5_de10standard_controlpanel.dtb
 umount /mnt
 reboot
 ```
 
-U-Boot doit afficher `--- FPGA ready ---`. Sur la DE10-Nano, **LED0 clignote**.
-Sur la DE10-Standard, le logo de Linux, puis une invite de connexion, s'affichent sur le **LCD**.
+U-Boot doit afficher `--- FPGA ready ---`. Le logo de Linux, puis une invite de connexion,
+s'affichent sur le **LCD**.
 
-- **Q10.** (DE10-Nano) LED0 clignote-t-elle grâce à Linux ou grâce au FPGA ? Comment le vérifier ?
-- **Q11.** Pourquoi ne faut-il pas utiliser ce DTB si le FPGA n'est pas programmé ?
+- **Q10.** Pourquoi ne faut-il pas utiliser ce DTB si le FPGA n'est pas programmé ?
 - Allumez LED1 depuis Linux :
   `echo 1 > /sys/class/leds/fpga_led1/brightness`
 - Lisez l'identifiant du design :
   `cat /sys/bus/platform/devices/ff201000.sysid/sysid/id`. Quelle est la valeur attendue ?
 
-### Le LCD (DE10-Standard + VEEK-MT2S seulement)
+## 6. Programme client : dessiner sur le LCD
 
-Le FPGA lit une image en mémoire et l'envoie au LCD. Linux donne accès à cette image par
-`/dev/fb0` : 800×480 pixels de 4 octets (bleu, vert, rouge, inutilisé).
+Le FPGA lit une image dans la mémoire du processeur et l'envoie au LCD. Le pilote `altvipfb` donne
+accès à cette image par `/dev/fb0` : 800×480 pixels de 4 octets (bleu, vert, rouge, inutilisé).
 
 ```bash
 dmesg | grep altvipfb
-head -c 1536000 /dev/urandom > /dev/fb0                          # bruit coloré
-head -c 1536000 /dev/zero > /dev/fb0                             # écran noir
-head -c 768000 /dev/zero | tr '\0' '\377' > /dev/fb0             # moitié haute blanche
+head -c 1536000 /dev/urandom > /dev/fb0      # bruit coloré
+head -c 1536000 /dev/zero > /dev/fb0         # écran noir
 ```
 
-- **Q11 bis.** D'où vient le nombre 1536000 ? Que se passe-t-il si l'on écrit davantage ?
-- **Q11 ter.** Quel nœud du device tree décrit cet affichage ? À quoi servent ses propriétés
-  `max-width` et `max-height` ? Retrouvez dans `patches/linux/` le pilote qui les lit.
+- **Q11.** D'où vient le nombre 1536000 ? Quel nœud du device tree donne au pilote la taille de
+  l'écran ?
 
-## 6. Premier module en Rust
-
-Le module [hello_rust](hello_rust/hello_rust.rs) se compile **sur le PC** :
+Complétez [fb_client.c](client_fb/fb_client.c). Il se compile **sur le PC** :
 
 ```bash
 source env.sh
+make -C tp1/client_fb
+scp tp1/client_fb/fb_client root@<ip>:
+```
+
+1. Complétez `screen_open`, puis `fill_rect` et `draw_bars`. Sur la carte : `./fb_client`.
+2. Complétez `animate`. Sur la carte : `./fb_client anim`.
+
+La console texte dessine aussi dans cette image. Pour l'arrêter :
+`echo 0 > /sys/class/vtconsole/vtcon1/bind` (1 pour la remettre).
+
+- **Q12.** Que fait `mmap` ? Pourquoi n'y a-t-il plus besoin de `write` pour modifier l'image ?
+- **Q13.** Pourquoi utiliser `line_length` plutôt que `width * 4` ?
+- **Q14.** Le carré est-il toujours dessiné proprement ? D'où vient le défaut ? (On le corrigera
+  au TP2.)
+
+## 7. Premier module en Rust
+
+Le module [hello_rust](hello_rust/hello_rust.rs) se compile aussi sur le PC :
+
+```bash
 make -C tp1/hello_rust
 scp tp1/hello_rust/hello_rust.ko root@<ip>:
 ```
@@ -148,7 +155,40 @@ lsmod
 rmmod hello_rust; dmesg | tail -1
 ```
 
-- **Q12.** Quelle fonction est appelée par `insmod` ? Et par `rmmod` ?
-- **Q13.** Que donne `modinfo hello_rust.ko` ? Comparez `vermagic` avec `uname -r`.
-- **Q14.** Ajoutez un paramètre `nombre` : le module affiche « Bonjour » autant de fois.
-  Inspirez-vous de `emb/linux-socfpga/samples/rust/rust_minimal.rs`.
+- **Q15.** Quelle fonction est appelée par `insmod` ? Et par `rmmod` ?
+- **Q16.** Que donne `modinfo hello_rust.ko` ? Comparez `vermagic` avec `uname -r`.
+
+## 8. Premier pilote en Rust : les LED
+
+Le PIO des LED est à l'adresse `0xff203000`. Son registre `DATA` (offset 0) contient un bit par
+LED. Complétez le pilote [leds](leds/leds.rs) aux endroits marqués `TODO`. Incomplet, il compile,
+parfois avec des avertissements ; ses fonctions renvoient `ENOTSUPP`.
+
+- **Q17.** Dans `probe`, que fait `iomap_sized` ? À quel champ du device tree correspond
+  `io_request_by_index(0)` ?
+
+Complétez `show`, puis `unbind`. Compilez avec `make -C tp1/leds`, puis copiez `leds.ko` sur la carte.
+
+Linux utilise déjà ce PIO. Sur la carte, détachez ses pilotes, puis chargez le vôtre :
+
+```bash
+echo fpga-leds > /sys/bus/platform/drivers/leds-gpio/unbind
+echo ff203000.gpio > /sys/bus/platform/drivers/altera_gpio/unbind
+insmod leds.ko motif=0x2aa; dmesg | tail -1
+rmmod leds
+```
+
+- **Q18.** Que se passe-t-il si l'on ne détache pas `altera_gpio` ? Pourquoi ?
+- **Q19.** Le Nios II du FPGA est relié au même PIO. Quel problème cela peut-il poser ?
+
+Pour revenir à l'état initial :
+
+```bash
+echo ff203000.gpio > /sys/bus/platform/drivers/altera_gpio/bind
+echo fpga-leds > /sys/bus/platform/drivers/leds-gpio/bind
+```
+
+## Pour aller plus loin
+
+Ajoutez à `hello_rust` un paramètre `nombre` : le module affiche « Bonjour » autant de fois.
+Inspirez-vous de `leds`.

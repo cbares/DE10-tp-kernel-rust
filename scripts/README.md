@@ -76,7 +76,7 @@ config/u-boot/    fragments Kconfig ajoutés au defconfig (FPGA, démarrage, par
 config/linux/     fragments Kconfig du noyau (options du TP, Rust, pilotes ControlPanel)
 fpga/             bitstreams, un dossier par design avec son origine (ControlPanel)
 expand_rootfs.sh  agrandit le rootfs, à lancer sur la carte (installé par build-rootfs.sh)
-tp1/ tp2/         sujets et modules noyau en Rust, compilés hors de l'arbre du noyau
+tp1/ tp2/         sujets, modules noyau en Rust (hors de l'arbre du noyau) et programmes clients
 env.sh            ARCH, CROSS_COMPILE, LOCALVERSION et PATH pour les commandes manuelles
 emb/              sources et résultats (non versionné)
 ```
@@ -301,9 +301,9 @@ les IP de ce design sur le pont lightweight (`0xff200000`) :
 |---|---|---|
 | sysid | `0xff201000` | `/sys/bus/platform/devices/ff201000.sysid/sysid/{id,timestamp}` (id attendu : 2899645186) |
 | JTAG UART | `0xff202000` | `/dev/ttyJ0` |
-| 8 LEDs | `0xff203000` | `/sys/class/leds/fpga_led0` … `fpga_led7` (ou `tp2/1_leds`) |
+| 8 LEDs | `0xff203000` | `/sys/class/leds/fpga_led0` … `fpga_led7` (ou `tp1/leds`) |
 | 4 interrupteurs | `0xff204000` | GPIO `SW0`–`SW3` (`gpioget`, `gpiomon --edges both`) |
-| 2 boutons | `0xff205000` | GPIO `KEY0`, `KEY1`, actifs à l'état bas (`gpiomon --edges falling`) |
+| 2 boutons | `0xff205000` | GPIO `KEY0`, `KEY1`, actifs à l'état bas (`gpiomon --edges falling`), ou `tp2/4_key` |
 | Interrupt Latency Counter | `0xff230000` | pas de pilote |
 | Frame Reader VIP (HDMI) | `0xff231000` | modules de `tp2/` |
 
@@ -316,7 +316,7 @@ programmé ou si les ponts ne sont pas activés, l'accès à ces adresses peut b
 ### DE10-Standard + VEEK-MT2S
 
 Même principe, avec `fpga/ControlPanel-DE10-Standard/` et
-`socfpga_cyclone5_de10standard_controlpanel.dtb` (patches `0003` à `0006`). Les 10 LED
+`socfpga_cyclone5_de10standard_controlpanel.dtb` (patches `0003` à `0007`). Les 10 LED
 (`fpga_led0` à `fpga_led9`), les 10 interrupteurs et les 4 boutons sont aux mêmes adresses que
 sur la DE10-Nano. Le Frame Reader est en **800x480** (LCD), avec le pilote `altvipfb` du
 noyau (patch `0006`) : `/dev/fb0` et console texte sur le LCD. Les modules HDMI de `tp2/` ne

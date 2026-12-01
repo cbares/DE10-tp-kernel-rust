@@ -1,57 +1,45 @@
-# TP2 : modules Rust pour le FPGA
+# TP2 : modules Rust pour l'affichage HDMI
 
-Quatre modules, du plus simple au plus complet, sur le design **ControlPanel** de la DE10-Nano :
+Carte : **DE10-Nano** et son design **ControlPanel**. Durée : 4 h.
 
-| Étape | Module | But |
+| Étape | À écrire | But |
 |---|---|---|
-| [1](1_leds/leds.rs) | `leds` | Écrire un motif sur les LED |
-| [2](2_hdmi/vfr_hdmi.rs) | `vfr_hdmi` | Afficher une image fixe en HDMI |
-| [3](3_dev/vfr_dev.rs) | `vfr_dev` | Modifier l'image par `/dev/vfr` |
-| [4](4_flip/vfr_flip.rs) | `vfr_flip` | Double tampon, sans déchirement |
+| [1](1_hdmi/vfr_hdmi.rs) | module `vfr_hdmi` | Afficher une image fixe en HDMI |
+| [2](2_dev/vfr_dev.rs) | module `vfr_dev` et [client](client/vfr_client.c) | Modifier l'image par `/dev/vfr` |
+| [3](3_flip/vfr_flip.rs), **notée en plus** | module `vfr_flip` | Double tampon, sans déchirement |
+| [4](4_key/key.rs), **bonus** | module `key` et [client](client/key_client.c) | Interruptions des boutons |
 
-Le code est à compléter aux endroits marqués `TODO`. Un module incomplet compile, parfois avec
-des avertissements sur ce qui n'est pas encore utilisé ; ses fonctions renvoient `ENOTSUPP`.
+Les étapes 1 et 2 sont obligatoires. Le code est à compléter aux endroits marqués `TODO`. Un module
+incomplet compile, parfois avec des avertissements sur ce qui n'est pas encore utilisé ; ses
+fonctions renvoient `ENOTSUPP`.
 
 ## 0. Préparation
 
-- La carte démarre comme à la fin du TP1 : rbf ControlPanel, DTB `..._controlpanel.dtb`.
-- Un écran HDMI est branché **avant** la mise sous tension.
-- Pour chaque étape :
+Le TP1 utilisait la DE10-Standard. Le noyau et le système de fichiers sont communs, mais il faut
+un autre U-Boot et une carte SD pour la DE10-Nano. Le dossier `emb/` du TP1 doit être présent :
+
+```bash
+export BOARD=de10-nano                  # dans chaque terminal
+scripts/add-rbf.sh ~/Téléchargements/ControlPanel-DE10-Nano.rbf      # fichier de Moodle
+BINOME=xxx scripts/build-uboot.sh       # votre numéro
+lsblk
+scripts/build-sdcard.sh /dev/sdX        # la carte SD est entièrement effacée
+```
+
+- Pourquoi ne peut-on pas garder l'U-Boot de la DE10-Standard ?
+- Carte éteinte, placez les interrupteurs SW10 (MSEL) 1 à 5 sur **ON OFF ON OFF ON**.
+- Branchez un écran HDMI **avant** la mise sous tension.
+- U-Boot doit afficher `--- FPGA ready ---`, et LED0 clignoter.
+
+Pour chaque étape, sur le PC :
 
 ```bash
 source env.sh                           # une fois par terminal
-make -C tp2/1_leds
-scp tp2/1_leds/leds.ko root@<ip>:
+make -C tp2/1_hdmi
+scp tp2/1_hdmi/vfr_hdmi.ko root@<ip>:
 ```
 
-## 1. LED
-
-Le PIO des LED est à l'adresse `0xff203000`. Son registre `DATA` (offset 0) contient un bit par
-LED.
-
-1. Dans `probe`, que fait `iomap_sized` ? À quel champ du device tree correspond
-   `io_request_by_index(0)` ?
-2. Complétez `show`, puis `unbind`.
-3. Linux utilise déjà ce PIO. Détachez ses pilotes, puis chargez le vôtre :
-
-```bash
-echo leds > /sys/bus/platform/drivers/leds-gpio/unbind
-echo ff203000.gpio > /sys/bus/platform/drivers/altera_gpio/unbind
-insmod leds.ko motif=0xaa; dmesg | tail -1
-rmmod leds
-```
-
-4. Que se passe-t-il si l'on ne détache pas `altera_gpio` ? Pourquoi ?
-5. Pourquoi LED0 clignote-t-elle toujours ?
-
-Pour revenir à l'état initial :
-
-```bash
-echo ff203000.gpio > /sys/bus/platform/drivers/altera_gpio/bind
-echo leds > /sys/bus/platform/drivers/leds-gpio/bind
-```
-
-## 2. Image fixe en HDMI
+## 1. Image fixe en HDMI
 
 Le **Frame Reader** (`0xff231000`) lit une image en DDR et l'envoie à la sortie HDMI :
 1024×768 à 60 Hz, 4 octets par pixel (`x8r8g8b8`). Il possède deux **banques**, c'est-à-dire
@@ -80,7 +68,7 @@ deux descriptions d'image ; on n'utilise ici que la banque 0.
 3. Pourquoi `stop` doit-elle attendre avant que l'image soit libérée ?
 4. Chargez le module : huit barres de couleur s'affichent. Déchargez-le.
 
-## 3. Image modifiable : `/dev/vfr`
+## 2. Image modifiable : `/dev/vfr`
 
 Le fichier `/dev/vfr` contient l'image : on peut la lire, l'écrire et s'y déplacer. Le code
 d'enregistrement du périphérique est fourni.
@@ -107,10 +95,20 @@ scp photo.raw root@<ip>:
 
 puis, sur la carte, `cat photo.raw > /dev/vfr`.
 
-5. Compilez sur la carte le programme [anim.c](4_flip/anim.c) (`gcc -O2 -o anim anim.c`) et
-   lancez-le. Quel défaut voyez-vous ? D'où vient-il ?
+5. Complétez le programme client [vfr_client.c](client/vfr_client.c) : `write_frame` et
+   `draw_gradient`, puis `draw_bar`. Sur le PC :
 
-## 4. Double tampon
+```bash
+make -C tp2/client
+scp tp2/client/vfr_client root@<ip>:
+```
+
+   Sur la carte, lancez `./vfr_client`, puis `./vfr_client anim`. Quel défaut voyez-vous pendant
+   l'animation ? D'où vient-il ?
+6. Pourquoi `write_frame` doit-elle recommencer après une écriture partielle ? Au TP1, le client
+   utilisait `mmap` : que faudrait-il ajouter au module pour faire de même ?
+
+## 3. Double tampon (notée en plus)
 
 Pendant que le FPGA affiche une banque, le programme remplit l'autre ; quand elle est complète,
 on échange.
@@ -126,7 +124,31 @@ on échange.
 ```bash
 rmmod vfr_dev; insmod vfr_flip.ko
 time sh -c 'head -c 377487360 /dev/zero > /dev/vfr'    # 120 images
-./anim
+./vfr_client anim
 ```
 
-Combien de temps prennent au minimum 120 images ? La barre est-elle encore coupée ?
+Combien de temps prennent au minimum 120 images ? La barre est-elle encore coupée ? Combien d'images par
+seconde mesure votre client ? Pourquoi ne peut-il pas dépasser 60 ?
+
+## 4. Boutons et interruptions (bonus)
+
+Jusqu'ici, le module surveillait un registre. Ici, c'est le matériel qui prévient : chaque appui
+déclenche une interruption. `/dev/key` fait attendre le programme jusqu'à l'appui.
+
+1. Dans le device tree de la DE10-Nano, retrouvez le nœud `tp-keys`. Que signifie
+   `interrupts-extended` ? Quel pilote gère les registres du PIO ?
+2. Complétez `handle_threaded`, `wait` et `read_iter` dans [key.rs](4_key/key.rs).
+3. Testez :
+
+```bash
+insmod key.ko
+cat /dev/key                         # appuyez sur KEY0 et KEY1, Ctrl-C pour finir
+grep -E 'key[01]' /proc/interrupts   # nombre d'interruptions
+```
+
+4. Pourquoi le gestionnaire d'interruption est-il un *thread* ? Qu'est-ce qui serait interdit sinon ?
+5. Pourquoi `wait_interruptible` reçoit-elle le verrou ? Que se passerait-il si un appui arrivait
+   entre le test du compteur et la mise en sommeil ?
+6. Complétez [key_client.c](client/key_client.c) : chaque appui change la couleur de l'écran. Il
+   utilise `vfr_dev` ou `vfr_flip`.
+7. Quelle part du processeur le client utilise-t-il pendant l'attente (`top`) ?

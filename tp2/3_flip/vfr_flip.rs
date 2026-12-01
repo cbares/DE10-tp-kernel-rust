@@ -96,7 +96,7 @@ impl Screen {
 
     /// Zone d'une image à copier : adresse, et longueur limitée à la fin de l'image.
     fn range(&self, bank: usize, pos: i64, len: usize) -> Result<(*mut c_void, usize)> {
-        // TODO : reprendre l'étape 3, avec l'image self.images.get(bank).
+        // TODO : reprendre l'étape 2, avec l'image self.images.get(bank).
         let _ = (bank, pos, len);
         Err(ENOTSUPP)
     }
@@ -137,13 +137,13 @@ impl MiscDevice for VfrFile {
     }
 
     fn read_iter(mut kiocb: Kiocb<'_, Self::Ptr>, iov: &mut IovIterDest<'_>) -> Result<usize> {
-        // TODO : reprendre l'étape 3, pour lire l'image affichée.
+        // TODO : reprendre l'étape 2, pour lire l'image affichée.
         let _ = (&mut kiocb, iov);
         Err(ENOTSUPP)
     }
 
     fn write_iter(mut kiocb: Kiocb<'_, Self::Ptr>, iov: &mut IovIterSource<'_>) -> Result<usize> {
-        // TODO : reprendre l'étape 3, pour écrire dans l'image cachée. Après le dernier octet, échanger
+        // TODO : reprendre l'étape 2, pour écrire dans l'image cachée. Après le dernier octet, échanger
         // les banques avec flip() et revenir à la position 0. Combien de temps garder le verrou ?
         let _ = (&mut kiocb, iov);
         Err(ENOTSUPP)
@@ -275,14 +275,14 @@ impl platform::Driver for VfrDriver {
 }
 
 fn start(screen: &Screen, dev: &Device<Bound>) -> Result {
-    // TODO : reprendre l'étape 2, en programmant les deux banques (regs::BANKS, try_write32).
+    // TODO : reprendre l'étape 1, en programmant les deux banques (regs::BANKS, try_write32).
     // Démarrer avec CONTROL_GO et CONTROL_IRQ.
     let _ = (screen, dev);
     Err(ENOTSUPP)
 }
 
 fn stop(screen: &Screen, dev: &Device<Bound>) -> Result {
-    // TODO : reprendre l'étape 2.
+    // TODO : reprendre l'étape 1.
     let _ = (screen, dev);
     Err(ENOTSUPP)
 }

@@ -237,13 +237,13 @@ impl platform::Driver for VfrDriver {
 }
 
 fn start(regs: &Devres<Regs>, dev: &Device<Bound>, address: u32) -> Result {
-    // TODO : reprendre le code de l'étape 2.
+    // TODO : reprendre le code de l'étape 1.
     let _ = (regs, dev, address);
     Err(ENOTSUPP)
 }
 
 fn stop(regs: &Devres<Regs>, dev: &Device<Bound>) -> Result {
-    // TODO : reprendre le code de l'étape 2.
+    // TODO : reprendre le code de l'étape 1.
     let _ = (regs, dev);
     Err(ENOTSUPP)
 }
