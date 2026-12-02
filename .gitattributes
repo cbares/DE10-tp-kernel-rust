@@ -1,2 +1,18 @@
-*.rbf binary
-*.sof binary
+# Fins de ligne : LF dans le dépôt ET dans les copies de travail, même sous Windows
+# (core.autocrlf=true). Les scripts, Makefile, Kbuild et sources sont exécutés ou compilés
+# sous Linux (ou WSL) : avec des CRLF, bash refuse « $'\r' : commande introuvable » et make
+# ou rustc échouent.
+* text=auto eol=lf
+
+# Les patchs sont appliqués tels quels par git am : jamais de conversion
+*.patch  -text diff
+
+# Fichiers binaires
+*.rbf    binary
+*.sof    binary
+*.sfp    binary
+*.img    binary
+*.dtb    binary
+*.pdf    binary
+*.png    binary
+*.jpg    binary
